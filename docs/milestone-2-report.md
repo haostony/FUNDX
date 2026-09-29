@@ -8,7 +8,7 @@ Replace Member 1-4 with actual names. Each person should work on a separate feat
 | Member | Suggested role | Files owned |
 | --- | --- | --- |
 | Member 1 | Smart contracts | `contracts/**` |
-| Member 2 | Frontend | `frontend/**` |
+| Jensen Jacob | Frontend | `frontend/**` |
 | Member 3 | Repository and CI | `.github/workflows/**`, `.gitignore`, `eslint.config.mjs`, `package.json`, `package-lock.json` |
 | Haochun Gao | Documentation and integration | `README.md`, `docs/milestone-2-report.md` |
 
