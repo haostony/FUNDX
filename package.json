@@ -1,0 +1,21 @@
+{
+  "name": "fundx",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Milestone-gated crowdfunding prototype",
+  "workspaces": ["frontend"],
+  "scripts": {
+    "dev": "npm run dev --prefix frontend",
+    "lint": "eslint frontend/src",
+    "build": "npm run build --prefix frontend && npm run compile --prefix contracts",
+    "check": "npm run check --prefix frontend && npm run compile --prefix contracts",
+    "test": "npm run test --prefix contracts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "eslint": "^10.0.0",
+    "hardhat": "^2.26.3",
+    "typescript-eslint": "^8.0.0"
+  }
+}

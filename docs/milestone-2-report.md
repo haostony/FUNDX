@@ -3,13 +3,13 @@
 **Submission target:** October 3, 2026  
 **Status:** Draft for team review. Replace all bracketed fields and confirm every proposed decision before submission.
 
-Replace Member 1-4 with actual names. Each person should work on a separate feature branch and only commit their assigned paths.
+Replace the remaining member placeholder with the actual name. Each person should work on a separate feature branch and only commit their assigned paths.
 
 | Member | Suggested role | Files owned |
 | --- | --- | --- |
 | Member 1 | Smart contracts | `contracts/**` |
 | Jensen Jacob | Frontend | `frontend/**` |
-| Member 3 | Repository and CI | `.github/workflows/**`, `.gitignore`, `eslint.config.mjs`, `package.json`, `package-lock.json` |
+| Rahul Muthu | Repository and CI | `.github/workflows/**`, `.gitignore`, `eslint.config.mjs`, `package.json`, `package-lock.json` |
 | Haochun Gao | Documentation and integration | `README.md`, `docs/milestone-2-report.md` |
 
 Merge the contracts and frontend pull requests first. Merge the repository/CI pull request after both directories exist, then merge the documentation pull request after the team confirms the design and stack choices. The repository/CI owner should be the only person editing the root package files and lockfile. Open pull requests into `main`; do not push directly to it.
