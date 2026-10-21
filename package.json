@@ -3,13 +3,19 @@
   "version": "0.1.0",
   "private": true,
   "description": "Milestone-gated crowdfunding prototype",
-  "workspaces": ["frontend"],
+  "workspaces": ["frontend", "contracts"],
   "scripts": {
     "dev": "npm run dev --prefix frontend",
+    "chain": "npm run node --prefix contracts",
+    "deploy:local": "npm run deploy:local --prefix contracts",
+    "demo:advance-vote": "npm run advance-vote --prefix contracts",
+    "demo:expire-milestone": "npm run expire-milestone --prefix contracts",
     "lint": "eslint frontend/src",
     "build": "npm run build --prefix frontend && npm run compile --prefix contracts",
     "check": "npm run check --prefix frontend && npm run compile --prefix contracts",
-    "test": "npm run test --prefix contracts"
+    "test": "npm run test --prefix contracts",
+    "test:integration": "npm run test:smoke --prefix contracts",
+    "test:integration": "npm run test:smoke --prefix contracts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

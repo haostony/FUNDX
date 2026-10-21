@@ -1,36 +1,35 @@
 # FUNDX
 
-FUNDX is a milestone-gated crowdfunding platform that uses blockchain
-smart contracts to manage campaign funding, milestone approval, and
-fund distribution.
+FUNDX is a milestone-gated crowdfunding MVP. Campaign funding, milestone
+votes, payout liabilities, and refunds are enforced by Solidity contracts.
+The current demo runs only on a local Hardhat chain and uses test ETH.
 
 ## Project Status
 
-FUNDX is preparing its Milestone 2 Design and Setup submission. The code in
-this branch is a prototype scaffold for team review, not a deployed product.
-The team must review and approve the architecture and stack decisions recorded
-as proposals in [the Milestone 2 report](docs/milestone-2-report.md).
+FUNDX has a local end-to-end MVP for campaign creation, contribution, milestone
+evidence submission, voting, payout, and remaining-escrow refunds. It is not
+audited and is not deployed to a public testnet or mainnet.
 
 ## Project Structure
 
-- `frontend/` - Vite and TypeScript campaign dashboard prototype
-- `contracts/` - Solidity campaign registry prototype and Hardhat tests
-- `docs/` - Milestone 2 design report and UML diagrams
+- `frontend/` - Vite/TypeScript dashboard with ethers wallet integration
+- `contracts/` - CampaignFactory, isolated Campaign escrows, Hardhat tests
+- `docs/` - Milestone 2 history and Milestone 3 design, governance, testing, demo
 - `.github/workflows/` - GitHub Actions CI workflow
 
 ## Tech Stack
 
-The current implementation is a proposed baseline. The team must confirm
-these choices and their rationale before treating them as final design
-decisions; see the Milestone 2 report.
+This is the implemented Milestone 3 local stack. The governance rules are
+recorded in [docs/governance.md](docs/governance.md).
 
 | Layer | Current prototype |
 | --- | --- |
 | Frontend | Vite and TypeScript |
-| Backend | None in this prototype |
-| Smart contracts | Solidity 0.8.x and Hardhat |
-| Database | None in the prototype; campaign examples are in browser memory |
-| Testing | ESLint, TypeScript check, Hardhat and Mocha/Chai |
+| Backend / database | None in MVP; authoritative reads are direct from the local chain |
+| Smart contracts | Solidity 0.8.28, Hardhat, OpenZeppelin ReentrancyGuard |
+| Wallet client | ethers v6 with EIP-1193 injected wallet |
+| Database / indexing | None in MVP |
+| Testing | ESLint, TypeScript, Hardhat and Mocha/Chai |
 | CI | GitHub Actions |
 
 ## Prerequisites
@@ -38,9 +37,9 @@ decisions; see the Milestone 2 report.
 - Git
 - Node.js 22 or newer
 - npm
-- A modern browser
-- MetaMask is not required for the current prototype; wallet integration is
-	future work.
+- A modern browser with MetaMask or another EIP-1193 wallet for transactions
+
+Optional local RPC override: copy `frontend/.env.example` to `frontend/.env.local` and set `VITE_RPC_URL`. The default is `http://127.0.0.1:8545`.
 
 ## Installation
 
@@ -52,21 +51,30 @@ npm ci
 
 ## Running the Project
 
-Start the prototype:
+Start the local blockchain in terminal 1:
+
+```sh
+npm run chain
+```
+
+Deploy the factory and write its address/ABIs for the frontend in terminal 2:
+
+```sh
+npm run deploy:local
+```
+
+Start the dashboard in terminal 3:
 
 ```sh
 npm run dev
 ```
 
-Open the Vite URL printed in the terminal (normally `http://localhost:5173`).
-The UI shows sample campaigns and a browser-session-only campaign preview form.
-The Solidity contract is compiled and tested locally; the UI does not connect
-to it. Nothing is persisted and no funds are collected.
+Open `http://localhost:5173`. Add MetaMask's Hardhat Local network (`http://127.0.0.1:8545`, chain ID `31337`, currency `ETH`) and import local accounts printed by `npm run chain`. Use only the well-known throwaway keys printed by Hardhat; never use these accounts on a public network. Full walkthrough and reset steps are in [docs/demo.md](docs/demo.md).
 
 ## Development Workflow
 
 1. Create a feature branch from `main`.
-2. Make and test your changes with `npm run lint`, `npm run check`, `npm test`, and `npm run build`.
+2. Make and test your changes with `npm run lint`, `npm run check`, `npm test`, `npm run test:integration`, and `npm run build`.
 3. Push the feature branch to GitHub and open a pull request into `main`.
 4. GitHub Actions runs the checks on pushes and pull requests.
 5. Request review from another team member and merge only after checks pass.
@@ -81,18 +89,28 @@ present in this local project and becomes active on GitHub after it is pushed.
 npm run lint
 npm run check
 npm test
+npm run test:integration
 npm run build
 ```
 
-Current tests cover campaign proposal validation. They are initial prototype
-tests, not a full security or integration test plan.
+`npm test` runs contract accounting/governance tests. `npm run test:integration`
+runs the local-EVM workflow smoke test. The exact coverage and manual browser
+verification checklist are in [docs/testing.md](docs/testing.md).
 
-## Milestone 2
+## Milestone 2 History
 
 - [Draft design report and UML diagrams](docs/milestone-2-report.md)
 
+## Milestone 3
+
+- [MVP report](docs/milestone-3.md)
+- [Governance and accounting rules](docs/governance.md)
+- [Reviewer demo instructions](docs/demo.md)
+- [Tests and verification](docs/testing.md)
+- [10-minute presentation outline](docs/milestone-3-presentation.md)
+
 ## Team
 
-FUNDX is being developed by a four-person CSE 416 project team. Names, SBU
-IDs, contact details, and milestone roles belong in the Milestone 2 report;
-they have not been filled in because they were not provided here.
+FUNDX is being developed by a four-person CSE 416 project team. Team-owned
+roster and role details remain in the Milestone 2 report; do not invent missing
+IDs, contacts, or member names.

@@ -1,0 +1,57 @@
+# FUNDX MVP Testing
+
+## Automated Commands
+
+Run from the repository root:
+
+```sh
+npm run lint
+npm run check
+npm test
+npm run test:integration
+npm run build
+```
+
+The GitHub Actions workflow in this feature branch is configured to run the same checks on pushes and pull requests to `main`; this branch has not been pushed, so no GitHub Actions run for these changes is recorded yet. The integration smoke test deploys to Hardhat's local in-process EVM, creates a campaign, funds it, submits evidence, votes, finalizes, and withdraws the payout. It does not connect to a public chain or require secrets.
+
+## Current Contract Coverage
+
+The Hardhat suite covers:
+
+- Factory creation, isolated campaign addresses, and invalid allocations.
+- The 1-90 day funding deadline boundary, goal cap, creator exclusion, and funding snapshot.
+- Creator-only milestone submission, evidence validation/freeze, and ordered milestones.
+- Eligible voters, creator/ineligible rejection, immutable duplicate-vote rejection, and voting deadlines.
+- Quorum and strict approval boundaries, including insufficient quorum and ties.
+- Cumulative payout accounting, withdrawal liability, and remaining escrow after partial release.
+- Funding failure refunds, expired milestone refunds, one-time claims, and fixed-pool proportional rounding.
+- Reentrant payout recipient protection.
+
+## Verification Recorded
+
+Executed locally during implementation on October 19, 2026, after a successful `npm ci`:
+
+- `npm run lint`: passed.
+- `npm run check`: passed frontend TypeScript and Hardhat compilation.
+- `npm test`: 13 passing contract tests.
+- `npm run test:integration`: 1 passing local-EVM workflow smoke test.
+- `npm run build`: passed frontend production build and contract compilation.
+- Browser/local-RPC manual smoke: created a campaign, made two local-account contributions totaling 1 ETH, submitted milestone evidence, cast two votes, advanced local time, finalized, withdrew 0.4 ETH, expired the next milestone, and claimed proportional 0.24/0.36 ETH refunds. Confirmed final remaining escrow was 0. The browser test adapter forwarded actual JSON-RPC transactions to unlocked Hardhat accounts; it was not a MetaMask UI test.
+- `npm audit` during clean install reported 58 dependency advisories (19 low, 13 moderate, 25 high, 1 critical), primarily in the existing Hardhat/toolbox development tree. No major framework migration was applied; review before any non-local use.
+
+These are implementation-session checks, not the students' independent verification. The team must rerun the commands and personally verify the scenarios below.
+
+## Team Verification Checklist
+
+- [ ] Use separate local accounts for creator and at least two backers.
+- [ ] Confirm funding stops exactly at goal and creator contribution is rejected.
+- [ ] Confirm evidence URI/hash do not change after voting opens.
+- [ ] Confirm duplicate/ineligible votes fail and account/network switches refresh eligibility.
+- [ ] Confirm insufficient quorum/tie reject, and no transaction finalizes before the vote deadline.
+- [ ] Confirm milestone release is exact, creator withdrawal is one-time, and previous release is excluded from later refunds.
+- [ ] Confirm each backer can claim once, in either order, with the documented integer-rounding dust.
+- [ ] Explain that Hardhat accounts are public throwaway keys and never use them on public networks.
+
+## Not Yet Covered
+
+There is no backend/indexer to test for replay, restart, duplicate events, or chain reorganizations. There is no automated browser-wallet test; the browser smoke used a temporary test adapter forwarding to unlocked local Hardhat accounts. Contracts are not audited. These gaps are explicit limitations, not passing tests.

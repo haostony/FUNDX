@@ -4,6 +4,14 @@
   "private": true,
   "scripts": {
     "compile": "hardhat compile",
-    "test": "hardhat test"
+    "test": "hardhat test test/Campaign.test.cjs",
+    "test:smoke": "hardhat test test/LocalMvp.smoke.cjs",
+    "node": "hardhat node",
+    "deploy:local": "hardhat run scripts/deploy.cjs --network localhost",
+    "advance-vote": "hardhat run scripts/advance-vote.cjs --network localhost",
+    "expire-milestone": "hardhat run scripts/expire-milestone.cjs --network localhost"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "^5.4.0"
   }
 }

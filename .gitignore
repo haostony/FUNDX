@@ -9,6 +9,8 @@ node_modules/
 # Build output
 dist/
 build/
+frontend/public/deployments/31337.json
+frontend/public/contracts/*-abi.json
 artifacts/
 cache/
 coverage/
