@@ -40,7 +40,7 @@ Open `http://localhost:5173`. In the wallet, add Hardhat Local with RPC `http://
 
 ## Core Flow
 
-1. Connect account 0 and create a 1 ETH campaign with the default three allocations (40%, 30%, 30%) and 7-day funding period.
+1. Connect account 0 and create a 1 ETH campaign with a short public project description, the default three allocations (40%, 30%, 30%), and 7-day funding period. The description is permanently stored on-chain.
 2. Connect account 1 and contribute `0.4 ETH`; connect account 2 and contribute `0.6 ETH`. The campaign becomes Active at the exact goal.
 3. Reconnect account 0, submit a milestone with an HTTPS evidence URL, and confirm the displayed URI/hash.
 4. Reconnect accounts 1 and 2 and each approve once. The creator cannot vote.

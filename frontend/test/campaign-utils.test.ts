@@ -1,0 +1,65 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  accountFromWalletChange,
+  availableCampaignActions,
+  connectedWalletAccount,
+  filterCampaigns,
+  sessionFromChainChange,
+  walletErrorMessage,
+} from "../src/campaign-utils.ts";
+
+const campaigns = [
+  { title: "Solar Co-op", description: "Community energy", creator: "Ridgeview", address: "0xabc", state: 0 },
+  { title: "Open Toolkit", description: "Mobility for all", creator: "Civic Lab", address: "0xdef", state: 1 },
+  { title: "Food Archive", description: "Local history", creator: "Common Table", address: "0xghi", state: 2 },
+];
+
+test("campaign discovery searches title, description, creator, and address", () => {
+  assert.deepEqual(filterCampaigns(campaigns, "energy", "all").map(({ title }) => title), ["Solar Co-op"]);
+  assert.deepEqual(filterCampaigns(campaigns, "CIVIC", "all").map(({ title }) => title), ["Open Toolkit"]);
+  assert.deepEqual(filterCampaigns(campaigns, "0xghi", "all").map(({ title }) => title), ["Food Archive"]);
+});
+
+test("campaign discovery applies status filters and trims search input", () => {
+  assert.deepEqual(filterCampaigns(campaigns, "  solar  ", "funding").map(({ title }) => title), ["Solar Co-op"]);
+  assert.deepEqual(filterCampaigns(campaigns, "solar", "active"), []);
+});
+
+test("wallet action availability follows role, deadlines, and campaign state", () => {
+  const base = {
+    state: 1, isCreator: false, isBacker: true, hasVoted: false, refundClaimed: false, hasPayout: false,
+    beforeFundingDeadline: false, afterFundingDeadline: false, submissionExpired: false,
+    votingOpen: true, votingEnded: false,
+  };
+  assert.deepEqual(availableCampaignActions(base), ["vote"]);
+  assert.deepEqual(availableCampaignActions({ ...base, hasVoted: true }), []);
+  assert.deepEqual(availableCampaignActions({ ...base, isCreator: true }), []);
+  assert.deepEqual(availableCampaignActions({ ...base, state: 2, votingOpen: false }), ["claim-refund"]);
+  assert.deepEqual(availableCampaignActions({ ...base, state: 2, refundClaimed: true, votingOpen: false }), []);
+  assert.deepEqual(availableCampaignActions({ ...base, state: 1, isCreator: false, isBacker: false, submissionExpired: true, votingOpen: false }), ["enable-refunds"]);
+  assert.deepEqual(availableCampaignActions({ ...base, state: 3, isCreator: true, hasPayout: true, votingOpen: false }), ["withdraw"]);
+});
+
+test("wallet failures are explained in user-facing language", () => {
+  assert.match(walletErrorMessage({ code: 4001 }), /rejected in wallet/i);
+  assert.match(walletErrorMessage({ code: "INSUFFICIENT_FUNDS" }), /not enough test eth/i);
+  assert.match(walletErrorMessage({ code: 4902 }), /not added to metamask/i);
+  assert.match(walletErrorMessage(new Error("wrong network chainId")), /switch to the network/i);
+});
+
+test("wallet connect requires a valid account on the configured chain", () => {
+  const account = "0x0000000000000000000000000000000000000001";
+  assert.equal(connectedWalletAccount([account], 31337n, 31337n), account);
+  assert.throws(() => connectedWalletAccount([account], 1n, 31337n), /wrong network/i);
+  assert.throws(() => connectedWalletAccount([], 31337n, 31337n), /valid account/i);
+});
+
+test("account and network changes update or clear the wallet session", () => {
+  const first = "0x0000000000000000000000000000000000000001";
+  const second = "0x0000000000000000000000000000000000000002";
+  assert.equal(accountFromWalletChange([second]), second);
+  assert.equal(accountFromWalletChange([]), "");
+  assert.deepEqual(sessionFromChainChange("0x7a69", 31337n, first), { chainId: 31337n, account: first });
+  assert.deepEqual(sessionFromChainChange("0x1", 31337n, first), { chainId: 1n, account: "" });
+});

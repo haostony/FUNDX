@@ -24,13 +24,36 @@ contract CampaignFactory {
         string[] calldata milestoneDescriptions,
         uint16[] calldata allocationsBps
     ) external returns (address campaignAddress) {
+        return _createCampaign(title, "", goalWei, fundingDeadline, milestoneDescriptions, allocationsBps);
+    }
+
+    function createCampaignWithDescription(
+        string calldata title,
+        string calldata description,
+        uint256 goalWei,
+        uint64 fundingDeadline,
+        string[] calldata milestoneDescriptions,
+        uint16[] calldata allocationsBps
+    ) external returns (address campaignAddress) {
+        return _createCampaign(title, description, goalWei, fundingDeadline, milestoneDescriptions, allocationsBps);
+    }
+
+    function _createCampaign(
+        string memory title,
+        string memory description,
+        uint256 goalWei,
+        uint64 fundingDeadline,
+        string[] memory milestoneDescriptions,
+        uint16[] memory allocationsBps
+    ) private returns (address campaignAddress) {
         Campaign campaign = new Campaign(
             payable(msg.sender),
             title,
             goalWei,
             fundingDeadline,
             milestoneDescriptions,
-            allocationsBps
+            allocationsBps,
+            description
         );
         uint256 campaignId = campaignCount++;
         campaignAddress = address(campaign);

@@ -9,6 +9,7 @@ npm run lint
 npm run check
 npm test
 npm run test:integration
+npm run test:frontend
 npm run build
 ```
 
@@ -40,6 +41,14 @@ Executed locally during implementation on October 19, 2026, after a successful `
 - `npm audit` during clean install reported 58 dependency advisories (19 low, 13 moderate, 25 high, 1 critical), primarily in the existing Hardhat/toolbox development tree. No major framework migration was applied; review before any non-local use.
 
 These are implementation-session checks, not the students' independent verification. The team must rerun the commands and personally verify the scenarios below.
+
+## Product-readiness change verification
+
+On October 21, 2026, the updated code passed `npm run lint`, `npm run check`,
+`npm test` (14 passing), `npm run test:integration` (1 passing),
+`npm run test:frontend` (6 passing), and `npm run build`. The Sepolia deployment
+path was not run because it requires a configured RPC endpoint, a dedicated
+testnet deployer key, and an Etherscan API key.
 
 ## Team Verification Checklist
 

@@ -57,6 +57,17 @@ describe("CampaignFactory and Campaign", function () {
     expect(await first.getAddress()).not.to.equal(await second.getAddress());
   });
 
+  it("stores a public campaign description for shareable details", async function () {
+    const factory = await ethers.deployContract("CampaignFactory");
+    const block = await ethers.provider.getBlock("latest");
+    const description = "Funding a neighborhood solar cooperative.";
+    await factory.createCampaignWithDescription(
+      "Community solar", description, 1000n, block.timestamp + 7 * 24 * 60 * 60, ["Install panels"], [10_000],
+    );
+    const campaign = await ethers.getContractAt("Campaign", await factory.campaignAt(0));
+    expect(await campaign.description()).to.equal(description);
+  });
+
   it("caps contributions, excludes the creator, and freezes voting weight at goal", async function () {
     const { campaign, creator, backerA, backerB } = await deployCampaign();
 

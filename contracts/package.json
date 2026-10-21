@@ -8,6 +8,7 @@
     "test:smoke": "hardhat test test/LocalMvp.smoke.cjs",
     "node": "hardhat node",
     "deploy:local": "hardhat run scripts/deploy.cjs --network localhost",
+    "deploy:sepolia": "hardhat run scripts/deploy.cjs --network sepolia",
     "advance-vote": "hardhat run scripts/advance-vote.cjs --network localhost",
     "expire-milestone": "hardhat run scripts/expire-milestone.cjs --network localhost"
   },

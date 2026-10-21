@@ -1,18 +1,23 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
-const { artifacts, ethers } = require("hardhat");
+const { artifacts, ethers, run } = require("hardhat");
 
 async function main() {
   const network = await ethers.provider.getNetwork();
-  if (network.chainId !== 31337n) {
-    throw new Error(`Refusing deployment on chain ${network.chainId}; local chain 31337 is required`);
+  const allowedNetworks = new Map([[31337n, "Hardhat Local"], [11155111n, "Sepolia Testnet"]]);
+  const networkName = allowedNetworks.get(network.chainId);
+  if (!networkName) {
+    throw new Error(`Refusing deployment on unapproved chain ${network.chainId}; supported chains are local Hardhat and Sepolia testnet`);
+  }
+  if (network.chainId === 11155111n && (!process.env.SEPOLIA_RPC_URL || !process.env.DEPLOYER_PRIVATE_KEY)) {
+    throw new Error("Set SEPOLIA_RPC_URL and DEPLOYER_PRIVATE_KEY in contracts/.env before deploying to Sepolia.");
   }
 
   const factory = await ethers.deployContract("CampaignFactory");
   await factory.waitForDeployment();
   const factoryAddress = await factory.getAddress();
   const frontendRoot = path.resolve(__dirname, "../../frontend/public");
-  const outputPath = path.join(frontendRoot, "deployments/31337.json");
+  const outputPath = path.join(frontendRoot, `deployments/${network.chainId}.json`);
   const factoryArtifact = await artifacts.readArtifact("CampaignFactory");
   const campaignArtifact = await artifacts.readArtifact("Campaign");
 
@@ -20,7 +25,7 @@ async function main() {
   await fs.mkdir(path.join(frontendRoot, "contracts"), { recursive: true });
   await fs.writeFile(
     outputPath,
-    `${JSON.stringify({ chainId: "31337", factoryAddress, networkName: "Hardhat Local" }, null, 2)}\n`,
+    `${JSON.stringify({ chainId: network.chainId.toString(), factoryAddress, networkName }, null, 2)}\n`,
   );
   await fs.writeFile(
     path.join(frontendRoot, "contracts/factory-abi.json"),
@@ -33,6 +38,14 @@ async function main() {
 
   console.log(`CampaignFactory deployed at ${factoryAddress}`);
   console.log(`Frontend deployment config written to ${outputPath}`);
+  if (network.chainId === 11155111n) {
+    if (process.env.ETHERSCAN_API_KEY) {
+      await run("verify:verify", { address: factoryAddress, constructorArguments: [] });
+      console.log("CampaignFactory source verified on Etherscan.");
+    } else {
+      console.log(`Verify the factory source with: npx hardhat verify --network sepolia ${factoryAddress}`);
+    }
+  }
 }
 
 main().catch((error) => {

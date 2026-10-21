@@ -37,6 +37,7 @@ contract Campaign is ReentrancyGuard {
     uint256 public constant MAX_MILESTONES = 8;
 
     string public title;
+    string public description;
     address payable public immutable creator;
     uint256 public immutable goalWei;
     uint64 public immutable fundingDeadline;
@@ -103,11 +104,13 @@ contract Campaign is ReentrancyGuard {
         uint256 goalWei_,
         uint64 fundingDeadline_,
         string[] memory milestoneDescriptions,
-        uint16[] memory allocationsBps
+        uint16[] memory allocationsBps,
+        string memory description_
     ) {
         if (
             creator_ == address(0) || bytes(title_).length == 0 || bytes(title_).length > 100
-                || goalWei_ == 0 || fundingDeadline_ < block.timestamp + MIN_FUNDING_DURATION
+                || goalWei_ == 0 || bytes(description_).length > 1000
+                || fundingDeadline_ < block.timestamp + MIN_FUNDING_DURATION
                 || fundingDeadline_ > block.timestamp + MAX_FUNDING_DURATION
         ) revert InvalidCampaign();
         if (
@@ -141,6 +144,7 @@ contract Campaign is ReentrancyGuard {
 
         creator = creator_;
         title = title_;
+        description = description_;
         goalWei = goalWei_;
         fundingDeadline = fundingDeadline_;
         state = State.Funding;

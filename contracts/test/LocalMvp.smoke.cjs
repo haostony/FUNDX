@@ -8,8 +8,9 @@ describe("end-to-end local chain workflow", function () {
     const latestBlock = await ethers.provider.getBlock("latest");
     const deadline = latestBlock.timestamp + 7 * 24 * 60 * 60;
 
-    await factory.createCampaign("Local MVP", 1000n, deadline, ["Deliver the prototype"], [10_000]);
+    await factory.createCampaignWithDescription("Local MVP", "A local workflow smoke test.", 1000n, deadline, ["Deliver the prototype"], [10_000]);
     const campaign = await ethers.getContractAt("Campaign", await factory.campaignAt(0));
+    expect(await campaign.description()).to.equal("A local workflow smoke test.");
     await campaign.connect(backerA).contribute({ value: 400n });
     await campaign.connect(backerB).contribute({ value: 600n });
 

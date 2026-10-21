@@ -2,13 +2,15 @@
 
 FUNDX is a milestone-gated crowdfunding MVP. Campaign funding, milestone
 votes, payout liabilities, and refunds are enforced by Solidity contracts.
-The current demo runs only on a local Hardhat chain and uses test ETH.
+The default demo runs on a local Hardhat chain; optional Sepolia deployment
+configuration is included for testnet evaluation.
 
 ## Project Status
 
 FUNDX has a local end-to-end MVP for campaign creation, contribution, milestone
-evidence submission, voting, payout, and remaining-escrow refunds. It is not
-audited and is not deployed to a public testnet or mainnet.
+evidence submission, voting, payout, and remaining-escrow refunds. Campaigns
+include a public on-chain description, status filters, and shareable detail
+links. It is not audited; the optional Sepolia deployment has not been run.
 
 ## Project Structure
 
@@ -71,10 +73,28 @@ npm run dev
 
 Open `http://localhost:5173`. Add MetaMask's Hardhat Local network (`http://127.0.0.1:8545`, chain ID `31337`, currency `ETH`) and import local accounts printed by `npm run chain`. Use only the well-known throwaway keys printed by Hardhat; never use these accounts on a public network. Full walkthrough and reset steps are in [docs/demo.md](docs/demo.md).
 
+## Optional Sepolia Testnet
+
+Sepolia is configured for application testing. Do not use Hardhat's public demo
+keys on Sepolia. Create a separate wallet holding only faucet ETH, copy
+`contracts/.env.example` to `contracts/.env`, and set a private RPC URL,
+testnet-only deployer key, and Etherscan API key. Then run:
+
+```sh
+npm run deploy:sepolia
+```
+
+The command writes the factory address and ABI to ignored frontend deployment
+files and verifies factory source on Etherscan when the API key is set. Copy
+`frontend/.env.sepolia.example` values into `frontend/.env.local` before
+starting Vite. Campaign descriptions and financial state are public on-chain.
+This deployment costs test ETH and is not a production deployment. Full setup
+details are in [docs/testnet.md](docs/testnet.md).
+
 ## Development Workflow
 
 1. Create a feature branch from `main`.
-2. Make and test your changes with `npm run lint`, `npm run check`, `npm test`, `npm run test:integration`, and `npm run build`.
+2. Make and test your changes with `npm run lint`, `npm run check`, `npm test`, `npm run test:integration`, `npm run test:frontend`, and `npm run build`.
 3. Push the feature branch to GitHub and open a pull request into `main`.
 4. GitHub Actions runs the checks on pushes and pull requests.
 5. Request review from another team member and merge only after checks pass.
@@ -90,6 +110,7 @@ npm run lint
 npm run check
 npm test
 npm run test:integration
+npm run test:frontend
 npm run build
 ```
 
@@ -107,6 +128,7 @@ verification checklist are in [docs/testing.md](docs/testing.md).
 - [Governance and accounting rules](docs/governance.md)
 - [Reviewer demo instructions](docs/demo.md)
 - [Tests and verification](docs/testing.md)
+- [Testnet setup](docs/testnet.md)
 - [10-minute presentation outline](docs/milestone-3-presentation.md)
 
 ## Team

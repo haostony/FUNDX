@@ -28,10 +28,10 @@
 
 ## Identity and Off-Chain Data
 
-The MVP uses chain ID 31337, one deployed CampaignFactory address, and campaign addresses enumerated by that factory. The UI checks the chain ID and reads financial state directly from contracts. The factory address and chain ID bind displayed campaign identity to the contract used for transactions.
+The local demo uses chain ID 31337; optional testnet evaluation uses Sepolia chain ID 11155111. Each deployment has one CampaignFactory address and campaign addresses enumerated by that factory. The UI checks the configured chain ID and reads financial state directly from contracts. The factory address and chain ID bind displayed campaign identity to the contract used for transactions.
 
-There is no backend, database, indexer, notification worker, or upload storage. Campaign title, goal, milestone descriptions, and evidence URI/hash are stored on-chain. Evidence content itself is not uploaded or verified; the hash only binds the submitted URI string. Search/indexing and production reorganization recovery remain future work.
+There is no backend, database, indexer, notification worker, or upload storage. Campaign title, short project description (up to 1,000 bytes), goal, milestone descriptions, and evidence URI/hash are stored on-chain and publicly visible. Evidence content itself is not uploaded or verified; the hash only binds the submitted URI string. Search uses currently loaded factory entries; large-scale indexing and production reorganization recovery remain future work.
 
 ## Deployment Scope
 
-The only implemented and approved Milestone 3 network is the local Hardhat chain. Each campaign deploys a separate contract, isolating escrow but increasing deployment cost and factory transaction size. No public deployment or testnet target is selected for Milestone 3. The team must choose a testnet and approve a deployment process in Milestone 4 before any public deployment.
+The default and previously verified demo network is Hardhat Local. Sepolia deployment tooling is included for testnet evaluation, but no public deployment has been performed. Each campaign deploys a separate contract, isolating escrow but increasing deployment cost and factory transaction size. Never use Hardhat demo keys on Sepolia or mainnet.
