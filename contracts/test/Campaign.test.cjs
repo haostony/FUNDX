@@ -35,6 +35,32 @@ async function submitVoteAndFinalize(campaign, creator, voters, supports = true)
 }
 
 describe("CampaignFactory and Campaign", function () {
+  it("preserves funding and escrow invariants across generated backer sequences", async function () {
+    const signers = await ethers.getSigners();
+    for (let seed = 1; seed <= 10; seed += 1) {
+      const factory = await ethers.deployContract("CampaignFactory");
+      const block = await ethers.provider.getBlock("latest");
+      const goal = 1000n;
+      await factory.createCampaign(`Invariant ${seed}`, goal, block.timestamp + 7 * 24 * 60 * 60, ["Deliver"], [10_000]);
+      const campaign = await ethers.getContractAt("Campaign", await factory.campaignAt(0));
+      const backers = signers.slice(1, 6);
+      const weights = backers.map((_, i) => BigInt(((seed * 17 + i * 31) % 100) + 1));
+      const weightTotal = weights.reduce((sum, weight) => sum + weight, 0n);
+      let raised = 0n;
+      for (let i = 0; i < backers.length; i += 1) {
+        const amount = i === backers.length - 1 ? goal - raised : goal * weights[i] / weightTotal;
+        if (amount === 0n) continue;
+        await campaign.connect(backers[i]).contribute({ value: amount });
+        raised += amount;
+        expect(await campaign.totalRaised()).to.equal(raised);
+        expect(await ethers.provider.getBalance(await campaign.getAddress())).to.equal(raised);
+        expect(raised).to.be.at.most(goal);
+      }
+      expect(await campaign.state()).to.equal(1n);
+      expect(await campaign.fundingSnapshot()).to.equal(goal);
+    }
+  });
+
   it("creates isolated campaigns and validates milestone allocations", async function () {
     const [creator] = await ethers.getSigners();
     const factory = await ethers.deployContract("CampaignFactory");

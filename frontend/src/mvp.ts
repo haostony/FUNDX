@@ -84,6 +84,8 @@ let walletChainId = 0n;
 let campaigns: Campaign[] = [];
 let campaignQuery = "";
 let campaignFilter: CampaignFilter = "all";
+let indexedAddresses: Set<string> | null = null;
+let indexSearchSequence = 0;
 let refreshTimer = 0;
 let walletEventsAttached = false;
 let refreshSequence = 0;
@@ -239,6 +241,7 @@ async function refreshCampaigns(): Promise<boolean> {
     if (factoryNode) factoryNode.textContent = `Factory ${deployment!.factoryAddress}`;
     renderCampaignList();
     updateWalletDisplay();
+    void refreshIndexedSearch();
     return true;
   } catch (error) {
     if (sequence !== refreshSequence) return false;
@@ -323,12 +326,29 @@ function renderCampaignList(): void {
   const params = new URLSearchParams(window.location.search);
   const focusedAddress = params.get("campaign")?.toLowerCase() ?? "";
   const matching = focusedAddress ? campaigns : filterCampaigns(campaigns, campaignQuery, campaignFilter);
-  const visible = focusedAddress ? matching.filter((item) => item.address.toLowerCase() === focusedAddress) : matching;
+  const visible = (focusedAddress ? matching.filter((item) => item.address.toLowerCase() === focusedAddress) : matching)
+    .filter((item) => !indexedAddresses || indexedAddresses.has(item.address.toLowerCase()));
   if (heading) heading.textContent = focusedAddress ? "Campaign details" : "Campaigns";
   if (showAll) showAll.hidden = !focusedAddress;
   list.innerHTML = visible.length
     ? visible.map(renderCampaign).join("")
     : `<p class="empty-state">${focusedAddress ? "Campaign not found on this deployment. Check the link and network." : campaigns.length ? "No campaigns match those filters." : "No campaigns yet. Connect a wallet to create one."}</p>`;
+}
+
+async function refreshIndexedSearch(): Promise<void> {
+  const sequence = ++indexSearchSequence;
+  try {
+    const statusCode: Record<CampaignFilter, string> = { all:"", funding:"0", active:"1", refundable:"2", completed:"3" };
+    const params = new URLSearchParams({ q: campaignQuery, state: statusCode[campaignFilter] });
+    const response = await fetch(`/api/campaigns?${params}`);
+    if (!response.ok) throw new Error("Campaign index unavailable");
+    const body = await response.json() as { campaigns?: Array<{ address: string }> };
+    if (sequence !== indexSearchSequence) return;
+    indexedAddresses = new Set((body.campaigns ?? []).map((item) => item.address.toLowerCase()));
+  } catch {
+    if (sequence === indexSearchSequence) indexedAddresses = null;
+  }
+  if (sequence === indexSearchSequence) renderCampaignList();
 }
 
 async function connectWallet(): Promise<void> {
@@ -431,8 +451,8 @@ function bindEvents(): void {
   document.querySelector("#refresh")?.addEventListener("click", () => void refreshCampaigns());
   const search = document.querySelector<HTMLInputElement>("#campaign-search");
   const filter = document.querySelector<HTMLSelectElement>("#campaign-filter");
-  search?.addEventListener("input", () => { campaignQuery = search.value; renderCampaignList(); });
-  filter?.addEventListener("change", () => { campaignFilter = filter.value as CampaignFilter; renderCampaignList(); });
+  search?.addEventListener("input", () => { campaignQuery = search.value; renderCampaignList(); void refreshIndexedSearch(); });
+  filter?.addEventListener("change", () => { campaignFilter = filter.value as CampaignFilter; renderCampaignList(); void refreshIndexedSearch(); });
   document.querySelector("#show-all-campaigns")?.addEventListener("click", () => {
     const url = new URL(window.location.href);
     url.searchParams.delete("campaign");

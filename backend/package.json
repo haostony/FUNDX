@@ -1,0 +1,15 @@
+{
+  "name": "fundx-indexer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "indexer": "node src/indexer.cjs",
+    "api": "node src/server.cjs",
+    "test": "node --test test/*.test.cjs"
+  },
+  "dependencies": {
+    "ethers": "^6.15.0",
+    "pg": "^8.20.0"
+  }
+}

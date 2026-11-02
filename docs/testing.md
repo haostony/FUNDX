@@ -10,6 +10,8 @@ npm run check
 npm test
 npm run test:integration
 npm run test:frontend
+npm run test:backend
+npm run test:browser
 npm run build
 ```
 
@@ -61,6 +63,13 @@ testnet deployer key, and an Etherscan API key.
 - [ ] Confirm each backer can claim once, in either order, with the documented integer-rounding dust.
 - [ ] Explain that Hardhat accounts are public throwaway keys and never use them on public networks.
 
+## Milestone 4 Additions
+
+- `npm run test:backend` checks event idempotency and block replacement; the PostgreSQL integration test runs when `TEST_DATABASE_URL` is set and is enabled in CI.
+- A property-style contract test exercises ten generated contribution distributions and checks that raised funds, escrow balance, goal cap, and funding snapshot remain consistent.
+- `npm run test:browser` launches Chromium, a local Hardhat node, and Vite; an injected EIP-1193 test wallet exercises connect, transaction rejection, and approved campaign creation. It does not automate MetaMask's own extension interface.
+- Frontend form and transaction-state browser tests remain planned.
+
 ## Not Yet Covered
 
-There is no backend/indexer to test for replay, restart, duplicate events, or chain reorganizations. There is no automated browser-wallet test; the browser smoke used a temporary test adapter forwarding to unlocked local Hardhat accounts. Contracts are not audited. These gaps are explicit limitations, not passing tests.
+The indexer currently rebuilds its full derived tables when it detects a changed cursor block; deeper multi-block reorganization testing remains planned. The MetaMask extension UI still needs a manual check. The PostgreSQL-backed integration test requires `TEST_DATABASE_URL`; it is skipped when no database is configured. Contracts are not audited. These gaps are explicit limitations, not passing tests.

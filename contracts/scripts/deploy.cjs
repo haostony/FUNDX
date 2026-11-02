@@ -14,7 +14,8 @@ async function main() {
   }
 
   const factory = await ethers.deployContract("CampaignFactory");
-  await factory.waitForDeployment();
+  const deploymentReceipt = await factory.deploymentTransaction().wait();
+  if (!deploymentReceipt) throw new Error("Factory deployment was not mined.");
   const factoryAddress = await factory.getAddress();
   const frontendRoot = path.resolve(__dirname, "../../frontend/public");
   const outputPath = path.join(frontendRoot, `deployments/${network.chainId}.json`);
@@ -25,7 +26,7 @@ async function main() {
   await fs.mkdir(path.join(frontendRoot, "contracts"), { recursive: true });
   await fs.writeFile(
     outputPath,
-    `${JSON.stringify({ chainId: network.chainId.toString(), factoryAddress, networkName }, null, 2)}\n`,
+    `${JSON.stringify({ chainId: network.chainId.toString(), factoryAddress, networkName, deploymentBlock: deploymentReceipt.blockNumber }, null, 2)}\n`,
   );
   await fs.writeFile(
     path.join(frontendRoot, "contracts/factory-abi.json"),

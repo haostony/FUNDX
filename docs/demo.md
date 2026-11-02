@@ -4,7 +4,7 @@
 
 - Node.js 22+ and npm.
 - MetaMask or another EIP-1193 wallet in a browser.
-- Three terminals in the repository root.
+- Five terminals in the repository root and Docker Compose.
 
 Install dependencies once:
 
@@ -36,7 +36,22 @@ In terminal 3:
 npm run dev
 ```
 
+Start the PostgreSQL service and indexer in terminal 4:
+
+```sh
+docker compose up -d postgres
+npm run indexer
+```
+
+Start the campaign search API in terminal 5:
+
+```sh
+npm run api
+```
+
 Open `http://localhost:5173`. In the wallet, add Hardhat Local with RPC `http://127.0.0.1:8545`, chain ID `31337`, and currency symbol `ETH`. Import local account 0 as creator and accounts 1 and 2 as backers.
+
+The PostgreSQL index is derived from contract events. Wait for the indexer to catch up before using search. The frontend falls back to chain-loaded search if the API is unavailable. The chain remains the source of truth for transaction eligibility and balances.
 
 ## Core Flow
 

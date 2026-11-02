@@ -3,25 +3,34 @@
   "version": "0.1.0",
   "private": true,
   "description": "Milestone-gated crowdfunding prototype",
-  "workspaces": ["frontend", "contracts"],
+  "workspaces": [
+    "frontend",
+    "contracts",
+    "backend"
+  ],
   "scripts": {
     "dev": "npm run dev --prefix frontend",
     "chain": "npm run node --prefix contracts",
     "deploy:local": "npm run deploy:local --prefix contracts",
     "demo:advance-vote": "npm run advance-vote --prefix contracts",
     "demo:expire-milestone": "npm run expire-milestone --prefix contracts",
+    "indexer": "npm run indexer --prefix backend",
+    "api": "npm run api --prefix backend",
+    "test:backend": "npm run test --prefix backend",
     "lint": "eslint frontend/src",
     "build": "npm run build --prefix frontend && npm run compile --prefix contracts",
     "check": "npm run check --prefix frontend && npm run compile --prefix contracts",
     "test": "npm run test --prefix contracts",
     "test:frontend": "node --experimental-strip-types --test frontend/test/*.test.ts",
-    "test:integration": "npm run test:smoke --prefix contracts"
+    "test:integration": "npm run test:smoke --prefix contracts",
+    "test:browser": "node --test frontend/test/wallet-browser.test.cjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
     "@nomicfoundation/hardhat-toolbox": "^5.0.0",
     "eslint": "^10.0.0",
     "hardhat": "^2.26.3",
+    "playwright": "^1.64.1",
     "typescript-eslint": "^8.0.0"
   }
 }

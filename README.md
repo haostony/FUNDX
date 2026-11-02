@@ -1,36 +1,38 @@
 # FUNDX
 
-FUNDX is a milestone-gated crowdfunding MVP. Campaign funding, milestone
+FUNDX is a milestone-gated crowdfunding platform. Campaign funding, milestone
 votes, payout liabilities, and refunds are enforced by Solidity contracts.
-The default demo runs on a local Hardhat chain; optional Sepolia deployment
-configuration is included for testnet evaluation.
+The default demo runs on a local Hardhat chain with a PostgreSQL event index;
+optional Sepolia deployment configuration is included for evaluation.
 
 ## Project Status
 
-FUNDX has a local end-to-end MVP for campaign creation, contribution, milestone
+FUNDX supports campaign creation, contribution, milestone
 evidence submission, voting, payout, and remaining-escrow refunds. Campaigns
 include a public on-chain description, status filters, and shareable detail
-links. It is not audited; the optional Sepolia deployment has not been run.
+links and PostgreSQL-backed discovery. Chain contracts remain authoritative.
+It is not audited; the optional Sepolia deployment has not been run.
 
 ## Project Structure
 
 - `frontend/` - Vite/TypeScript dashboard with ethers wallet integration
 - `contracts/` - CampaignFactory, isolated Campaign escrows, Hardhat tests
+- `backend/` - PostgreSQL event indexer and read API
 - `docs/` - Milestone 2 history and Milestone 3 design, governance, testing, demo
 - `.github/workflows/` - GitHub Actions CI workflow
 
 ## Tech Stack
 
-This is the implemented Milestone 3 local stack. The governance rules are
+This is the implemented local stack. The governance rules are
 recorded in [docs/governance.md](docs/governance.md).
 
 | Layer | Current prototype |
 | --- | --- |
 | Frontend | Vite and TypeScript |
-| Backend / database | None in MVP; authoritative reads are direct from the local chain |
+| Backend / database | Node.js read API and PostgreSQL derived event index |
 | Smart contracts | Solidity 0.8.28, Hardhat, OpenZeppelin ReentrancyGuard |
 | Wallet client | ethers v6 with EIP-1193 injected wallet |
-| Database / indexing | None in MVP |
+| Database / indexing | PostgreSQL, unique event IDs and block cursor with reorg rescan |
 | Testing | ESLint, TypeScript, Hardhat and Mocha/Chai |
 | CI | GitHub Actions |
 
@@ -71,6 +73,19 @@ Start the dashboard in terminal 3:
 npm run dev
 ```
 
+Start PostgreSQL and the indexer in another terminal:
+
+```sh
+docker compose up -d postgres
+npm run indexer
+```
+
+Run the read API in a separate terminal:
+
+```sh
+npm run api
+```
+
 Open `http://localhost:5173`. Add MetaMask's Hardhat Local network (`http://127.0.0.1:8545`, chain ID `31337`, currency `ETH`) and import local accounts printed by `npm run chain`. Use only the well-known throwaway keys printed by Hardhat; never use these accounts on a public network. Full walkthrough and reset steps are in [docs/demo.md](docs/demo.md).
 
 ## Optional Sepolia Testnet
@@ -94,7 +109,7 @@ details are in [docs/testnet.md](docs/testnet.md).
 ## Development Workflow
 
 1. Create a feature branch from `main`.
-2. Make and test your changes with `npm run lint`, `npm run check`, `npm test`, `npm run test:integration`, `npm run test:frontend`, and `npm run build`.
+2. Make and test your changes with `npm run lint`, `npm run check`, `npm test`, `npm run test:integration`, `npm run test:frontend`, `npm run test:backend`, `npm run test:browser`, and `npm run build`.
 3. Push the feature branch to GitHub and open a pull request into `main`.
 4. GitHub Actions runs the checks on pushes and pull requests.
 5. Request review from another team member and merge only after checks pass.
@@ -111,6 +126,8 @@ npm run check
 npm test
 npm run test:integration
 npm run test:frontend
+npm run test:backend
+npm run test:browser
 npm run build
 ```
 
@@ -122,9 +139,10 @@ verification checklist are in [docs/testing.md](docs/testing.md).
 
 - [Draft design report and UML diagrams](docs/milestone-2-report.md)
 
-## Milestone 3
+## Milestones
 
 - [MVP report](docs/milestone-3.md)
+- [Milestone 4 final design and demo plan](docs/milestone-4.md)
 - [Governance and accounting rules](docs/governance.md)
 - [Reviewer demo instructions](docs/demo.md)
 - [Tests and verification](docs/testing.md)
