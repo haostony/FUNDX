@@ -5,6 +5,8 @@ import {
   availableCampaignActions,
   connectedWalletAccount,
   filterCampaigns,
+  indexIsCurrent,
+  proportionalRefund,
   sessionFromChainChange,
   walletErrorMessage,
 } from "../src/campaign-utils.ts";
@@ -26,6 +28,24 @@ test("campaign discovery applies status filters and trims search input", () => {
   assert.deepEqual(filterCampaigns(campaigns, "solar", "active"), []);
 });
 
+test("proportional refund uses a fixed pool and integer base units", () => {
+  const pool = 600n;
+  const snapshot = 1000n;
+  assert.equal(proportionalRefund(400n, pool, snapshot), 240n);
+  assert.equal(proportionalRefund(600n, pool, snapshot), 360n);
+  assert.equal(proportionalRefund(1n, 1n, 3n), 0n);
+  assert.throws(() => proportionalRefund(1n, 1n, 0n), /funding snapshot must be positive/i);
+});
+
+test("campaign index is current only for the configured chain and a caught-up cursor", () => {
+  const hash = `0x${"a".repeat(64)}`;
+  assert.equal(indexIsCurrent(31337, 31337, 100, 100, hash, hash), true);
+  assert.equal(indexIsCurrent(31337, 31337, 99, 100, hash, hash), false);
+  assert.equal(indexIsCurrent(1, 31337, 100, 100, hash, hash), false);
+  assert.equal(indexIsCurrent(31337, 31337, 100, 100, hash, `0x${"b".repeat(64)}`), false);
+  assert.equal(indexIsCurrent(31337, 31337, Number.NaN, 100, hash, hash), false);
+});
+
 test("wallet action availability follows role, deadlines, and campaign state", () => {
   const base = {
     state: 1, isCreator: false, isBacker: true, hasVoted: false, refundClaimed: false, hasPayout: false,
@@ -37,6 +57,7 @@ test("wallet action availability follows role, deadlines, and campaign state", (
   assert.deepEqual(availableCampaignActions({ ...base, isCreator: true }), []);
   assert.deepEqual(availableCampaignActions({ ...base, state: 2, votingOpen: false }), ["claim-refund"]);
   assert.deepEqual(availableCampaignActions({ ...base, state: 2, refundClaimed: true, votingOpen: false }), []);
+  assert.deepEqual(availableCampaignActions({ ...base, state: 2, isCreator: true, isBacker: false, hasPayout: true, votingOpen: false }), ["withdraw"]);
   assert.deepEqual(availableCampaignActions({ ...base, state: 1, isCreator: false, isBacker: false, submissionExpired: true, votingOpen: false }), ["enable-refunds"]);
   assert.deepEqual(availableCampaignActions({ ...base, state: 3, isCreator: true, hasPayout: true, votingOpen: false }), ["withdraw"]);
 });

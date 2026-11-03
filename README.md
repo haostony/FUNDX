@@ -11,14 +11,18 @@ FUNDX supports campaign creation, contribution, milestone
 evidence submission, voting, payout, and remaining-escrow refunds. Campaigns
 include a public on-chain description, status filters, and shareable detail
 links and PostgreSQL-backed discovery. Chain contracts remain authoritative.
-It is not audited; the optional Sepolia deployment has not been run.
+Search falls back to canonical chain-loaded results when its PostgreSQL cursor
+is behind the current chain snapshot. Evidence is a URL/reference and URI hash,
+not an uploaded or verified file. Campaign metadata and terms cannot be edited
+after creation. The contracts are not audited; the optional Sepolia deployment
+has not been run.
 
 ## Project Structure
 
 - `frontend/` - Vite/TypeScript dashboard with ethers wallet integration
 - `contracts/` - CampaignFactory, isolated Campaign escrows, Hardhat tests
 - `backend/` - PostgreSQL event indexer and read API
-- `docs/` - Milestone 2 history and Milestone 3 design, governance, testing, demo
+- `docs/` - milestone reports, feature status, feedback traceability, governance, tests and demo
 - `.github/workflows/` - GitHub Actions CI workflow
 
 ## Tech Stack
@@ -111,7 +115,7 @@ details are in [docs/testnet.md](docs/testnet.md).
 1. Create a feature branch from `main`.
 2. Make and test your changes with `npm run lint`, `npm run check`, `npm test`, `npm run test:integration`, `npm run test:frontend`, `npm run test:backend`, `npm run test:browser`, and `npm run build`.
 3. Push the feature branch to GitHub and open a pull request into `main`.
-4. GitHub Actions runs the checks on pushes and pull requests.
+4. GitHub Actions runs the checks on pushes and pull requests, including a PostgreSQL service and Chromium browser run.
 5. Request review from another team member and merge only after checks pass.
 
 Repository access and branch protection are GitHub settings; a team member
@@ -132,8 +136,14 @@ npm run build
 ```
 
 `npm test` runs contract accounting/governance tests. `npm run test:integration`
-runs the local-EVM workflow smoke test. The exact coverage and manual browser
-verification checklist are in [docs/testing.md](docs/testing.md).
+runs the local-EVM workflow smoke test. `npm run test:browser` exercises the UI
+against an isolated local chain with a simulated injected EIP-1193 provider; it
+does not automate MetaMask's extension UI. The PostgreSQL-backed test requires
+`TEST_DATABASE_URL` and fails rather than skipping when that variable is unset.
+See the [full
+test plan](docs/test-plan.md), [feature status](docs/feature-status.md),
+[feedback resolution](docs/m3-feedback-resolution.md), and
+[manual verification checklist](docs/testing.md).
 
 ## Milestone 2 History
 
@@ -142,7 +152,10 @@ verification checklist are in [docs/testing.md](docs/testing.md).
 ## Milestones
 
 - [MVP report](docs/milestone-3.md)
-- [Milestone 4 final design and demo plan](docs/milestone-4.md)
+- [Milestone 4 report, final design and presentation outline](docs/milestone-4.md)
+- [Milestone 4 feature-to-test status](docs/feature-status.md)
+- [Milestone 3 feedback resolution](docs/m3-feedback-resolution.md)
+- [Milestone 4 full test plan](docs/test-plan.md)
 - [Governance and accounting rules](docs/governance.md)
 - [Reviewer demo instructions](docs/demo.md)
 - [Tests and verification](docs/testing.md)

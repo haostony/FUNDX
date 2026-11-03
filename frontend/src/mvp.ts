@@ -4,6 +4,8 @@ import {
   availableCampaignActions,
   connectedWalletAccount,
   filterCampaigns,
+  indexIsCurrent,
+  proportionalRefund,
   sessionFromChainChange,
   walletErrorMessage,
   type CampaignFilter,
@@ -56,6 +58,7 @@ type Campaign = {
   submissionDeadline: bigint;
   released: bigint;
   payoutLiability: bigint;
+  refundPool: bigint;
   refunded: bigint;
   balance: bigint;
   contribution: bigint;
@@ -85,6 +88,7 @@ let campaigns: Campaign[] = [];
 let campaignQuery = "";
 let campaignFilter: CampaignFilter = "all";
 let indexedAddresses: Set<string> | null = null;
+let chainSnapshotBlock = 0;
 let indexSearchSequence = 0;
 let refreshTimer = 0;
 let walletEventsAttached = false;
@@ -137,11 +141,11 @@ function render(): void {
       </aside>
       <main class="main-content" id="overview">
         <header class="topbar"><div class="breadcrumb">Workspace <span>/</span> Campaigns</div><div class="topbar-actions"><span class="network-label" id="network-status"><span class="network-dot"></span>Connecting to local chain</span><button class="primary-button" id="connect-wallet" type="button">Connect wallet</button></div></header>
-        <section class="welcome-section"><div><p class="eyebrow">FUNDX MVP <span class="live-pill" id="network-pill">LOCAL TEST NETWORK</span></p><h1>Funding with<br />visible progress.</h1><p class="welcome-copy">Campaign funds stay in escrow until milestone votes approve each release.</p></div><button class="primary-button" id="open-create" type="button"><span aria-hidden="true">＋</span> Create campaign</button></section>
+        <section class="welcome-section"><div><p class="eyebrow">FUNDX MILESTONE 4 <span class="live-pill" id="network-pill">LOCAL TEST NETWORK</span></p><h1>Funding with<br />visible progress.</h1><p class="welcome-copy">Campaign funds stay in escrow until milestone votes approve each release.</p></div><button class="primary-button" id="open-create" type="button"><span aria-hidden="true">＋</span> Create campaign</button></section>
         <section class="metrics" aria-label="On-chain campaign summary"><div class="metric"><span class="metric-label">CAMPAIGNS</span><strong id="campaign-count">0</strong><span class="metric-caption">from the connected factory</span></div><div class="metric"><span class="metric-label">ESCROW BALANCE</span><strong id="escrow-total">0 ETH</strong><span class="metric-caption">live chain balances</span></div><div class="metric"><span class="metric-label">NETWORK</span><strong id="chain-id">Unavailable</strong><span class="metric-caption" id="network-caption">Configured deployment</span></div></section>
         <section class="rules-panel" aria-label="How campaign governance works"><strong>Before you contribute</strong><span>Backers vote in proportion to contributions. A milestone needs at least 50% turnout and more than half of votes cast to pass. Voting lasts 72 hours. If a milestone fails or is missed, remaining escrow becomes refundable; already released funds are not.</span></section>
-        <section class="campaign-section" id="campaigns"><div class="section-heading"><div><p class="eyebrow">CONFIRMED CONTRACT STATE</p><h2 id="campaign-heading">Campaigns</h2></div><div class="section-controls"><label class="search-box"><span aria-hidden="true">⌕</span><input id="campaign-search" type="search" placeholder="Search title, story, creator" aria-label="Search campaigns" /></label><select class="filter-select" id="campaign-filter" aria-label="Filter campaigns by status"><option value="all">All statuses</option><option value="funding">Funding</option><option value="active">In progress</option><option value="refundable">Refundable</option><option value="completed">Completed</option></select><button class="filter-button" id="refresh" type="button">Refresh</button></div></div><button class="back-to-campaigns" id="show-all-campaigns" type="button" hidden>← Show all campaigns</button><p class="transaction-status" id="transaction-status" role="status" aria-live="polite" hidden></p><div class="campaign-list" id="campaign-list"><p class="empty-state">Loading deployment...</p></div><p class="prototype-disclaimer">Transactions require wallet confirmation. Testnet and local ETH have no real value. Never use Hardhat demo keys on a public network.</p></section>
-        <footer class="page-footer"><span>FUNDX <span class="footer-divider">/</span> MILESTONE 3 MVP</span><span id="factory-address">Factory not loaded</span></footer>
+        <section class="campaign-section" id="campaigns"><div class="section-heading"><div><p class="eyebrow">CONFIRMED CONTRACT STATE</p><h2 id="campaign-heading">Campaigns</h2></div><div class="section-controls"><label class="search-box"><span aria-hidden="true">⌕</span><input id="campaign-search" type="search" placeholder="Search title, story, creator" aria-label="Search campaigns" /></label><select class="filter-select" id="campaign-filter" aria-label="Filter campaigns by status"><option value="all">All statuses</option><option value="funding">Funding</option><option value="active">In progress</option><option value="refundable">Refundable</option><option value="completed">Completed</option></select><button class="filter-button" id="refresh" type="button">Refresh</button></div></div><p class="index-status" id="index-status" role="status" aria-live="polite">Campaign index has not been checked.</p><button class="back-to-campaigns" id="show-all-campaigns" type="button" hidden>← Show all campaigns</button><p class="transaction-status" id="transaction-status" role="status" aria-live="polite" hidden></p><div class="campaign-list" id="campaign-list"><p class="empty-state">Loading deployment...</p></div><p class="prototype-disclaimer">Transactions require wallet confirmation. Testnet and local ETH have no real value. Never use Hardhat demo keys on a public network.</p></section>
+        <footer class="page-footer"><span>FUNDX <span class="footer-divider">/</span> MILESTONE 4</span><span id="factory-address">Factory not loaded</span></footer>
       </main>
     </div>
     <dialog id="campaign-dialog" class="campaign-dialog"><form id="campaign-form"><div class="dialog-heading"><div><p class="eyebrow">ON-CHAIN CAMPAIGN</p><h2>Create a campaign</h2></div><button class="icon-button close-dialog" type="button" aria-label="Close dialog">×</button></div><label class="field-label" for="campaign-title">Title</label><input class="form-input" id="campaign-title" name="title" maxlength="100" required /><label class="field-label" for="campaign-description">Project description <span class="field-hint">(public and stored on-chain)</span></label><textarea class="form-input description-input" id="campaign-description" name="description" maxlength="1000" rows="4" required placeholder="What are you building, who benefits, and how will milestones show progress?"></textarea><div class="form-grid"><div><label class="field-label" for="campaign-goal">Goal (ETH)</label><input class="form-input" id="campaign-goal" name="goal" type="number" min="0.000000000000000001" step="any" required /></div><div><label class="field-label" for="funding-days">Funding period (days)</label><input class="form-input" id="funding-days" name="days" type="number" min="1" max="90" value="7" required /></div></div><p class="eyebrow milestone-form-label">MILESTONES · ALLOCATIONS TOTAL 100%</p><div class="milestone-input-row"><input class="form-input" name="milestone1" aria-label="Milestone 1" maxlength="120" value="Complete the first deliverable" required /><input class="form-input allocation-input" name="allocation1" aria-label="Milestone 1 allocation basis points" type="number" min="1" max="9999" value="4000" required /><span>bps</span></div><div class="milestone-input-row"><input class="form-input" name="milestone2" aria-label="Milestone 2" maxlength="120" value="Complete the second deliverable" required /><input class="form-input allocation-input" name="allocation2" aria-label="Milestone 2 allocation basis points" type="number" min="1" max="9999" value="3000" required /><span>bps</span></div><div class="milestone-input-row"><input class="form-input" name="milestone3" aria-label="Milestone 3" maxlength="120" value="Deliver the final project" required /><input class="form-input allocation-input" name="allocation3" aria-label="Milestone 3 allocation basis points" type="number" min="1" max="9999" value="3000" required /><span>bps</span></div><p class="dialog-note">The description is permanent and public on this chain. A confirmed wallet transaction deploys a separate Campaign contract.</p><div class="dialog-actions"><button class="secondary-button close-dialog" type="button">Cancel</button><button class="primary-button" type="submit">Create on-chain</button></div></form></dialog>
@@ -172,6 +176,7 @@ async function refreshCampaigns(): Promise<boolean> {
     const network = await provider.getNetwork();
     if (network.chainId !== CHAIN_ID) throw new Error(`RPC is not connected to configured chain ${CHAIN_ID}.`);
     const blockTag = await provider.getBlockNumber();
+    chainSnapshotBlock = blockTag;
     const snapshotBlock = await provider.getBlock(blockTag);
     if (!snapshotBlock) throw new Error("Unable to load the latest local block.");
     chainTimestamp = snapshotBlock.timestamp;
@@ -190,12 +195,13 @@ async function refreshCampaigns(): Promise<boolean> {
       const address = await readAt<string>(factory, "campaignAt", index);
       const contract = new Contract(address, campaignAbi!, provider);
       const [title, description, creator, goal, fundingDeadline, state, totalRaised, snapshot,
-        currentMilestone, submissionDeadline, released, payoutLiability, refunded, milestoneCount] = await Promise.all([
+        currentMilestone, submissionDeadline, released, payoutLiability, refundPool, refunded, milestoneCount] = await Promise.all([
         readAt<string>(contract, "title"), readAt<string>(contract, "description"), readAt<string>(contract, "creator"), readAt<bigint>(contract, "goalWei"),
         readAt<bigint>(contract, "fundingDeadline"), readAt<bigint>(contract, "state"), readAt<bigint>(contract, "totalRaised"),
         readAt<bigint>(contract, "fundingSnapshot"), readAt<bigint>(contract, "currentMilestoneIndex"),
         readAt<bigint>(contract, "submissionDeadline"), readAt<bigint>(contract, "releasedTotal"),
-        readAt<bigint>(contract, "payoutLiability"), readAt<bigint>(contract, "totalRefunded"),
+        readAt<bigint>(contract, "payoutLiability"), readAt<bigint>(contract, "refundPoolSnapshot"),
+        readAt<bigint>(contract, "totalRefunded"),
         readAt<bigint>(contract, "milestoneCount"),
       ]);
       const currentIndex = Number(currentMilestone);
@@ -218,7 +224,7 @@ async function refreshCampaigns(): Promise<boolean> {
       }
       loaded.push({
         address, title, description, creator, goal, fundingDeadline, state: Number(state), totalRaised, snapshot,
-        currentMilestone: currentIndex, submissionDeadline, released, payoutLiability, refunded,
+        currentMilestone: currentIndex, submissionDeadline, released, payoutLiability, refundPool, refunded,
         balance, contribution, hasVoted, refundClaimed, payout, milestones,
       });
     }
@@ -270,19 +276,31 @@ function renderMilestone(milestone: Milestone, index: number, campaign: Campaign
   });
   const canVote = milestoneActions.includes("vote");
   const deadline = new Date(Number(milestone.votingEndsAt) * 1000).toLocaleString();
+  const submissionDeadline = new Date(Number(campaign.submissionDeadline) * 1000).toLocaleString();
+  const submissionInfo = active && milestone.status === 0
+    ? `<p class="dialog-note">Evidence submission deadline: ${escapeHtml(submissionDeadline)}. If missed, anyone must submit a transaction to enable refunds.</p>`
+    : "";
+  const votesCast = milestone.yesWeight + milestone.noWeight;
   let actions = "";
   if (active && milestone.status === 0 && creator && now < Number(campaign.submissionDeadline)) {
     actions = `<div class="inline-action"><input class="form-input" data-evidence="${campaign.address}" placeholder="Evidence URL (https:// or IPFS gateway)" aria-label="Evidence URL for milestone ${index + 1}" /><button class="secondary-button" data-action="submit" data-address="${campaign.address}" type="button">Submit for vote</button></div>`;
   } else if (active && milestone.status === 0 && milestoneActions.includes("enable-refunds")) {
     actions = `<button class="secondary-button" data-action="expire" data-address="${campaign.address}" type="button">Enable refunds (milestone expired)</button>`;
   } else if (voting) {
-    actions = `<div class="vote-actions"><span>${canVote ? "Contribution-weighted vote" : campaign.hasVoted ? "Vote recorded" : creator ? "Creator cannot vote" : "Eligible backers only"}</span><button class="secondary-button" data-action="yes" data-address="${campaign.address}" type="button" ${canVote ? "" : "disabled"}>Approve</button><button class="secondary-button" data-action="no" data-address="${campaign.address}" type="button" ${canVote ? "" : "disabled"}>Reject</button><button class="secondary-button" data-action="finalize" data-address="${campaign.address}" type="button" ${now >= Number(milestone.votingEndsAt) ? "" : "disabled"}>Finalize</button><small>Closes ${escapeHtml(deadline)} · Yes ${eth(milestone.yesWeight)} · No ${eth(milestone.noWeight)}</small></div>`;
+    actions = `<div class="vote-actions"><span>${canVote ? `Eligible · voting power ${eth(campaign.contribution)}` : campaign.hasVoted ? `Vote recorded · voting power ${eth(campaign.contribution)}` : creator ? "Creator cannot vote" : "Eligible backers only"}</span><button class="secondary-button" data-action="yes" data-address="${campaign.address}" type="button" ${canVote ? "" : "disabled"}>Approve</button><button class="secondary-button" data-action="no" data-address="${campaign.address}" type="button" ${canVote ? "" : "disabled"}>Reject</button><button class="secondary-button" data-action="finalize" data-address="${campaign.address}" type="button" ${now >= Number(milestone.votingEndsAt) ? "" : "disabled"}>Finalize</button><small>Closes ${escapeHtml(deadline)} · Yes ${eth(milestone.yesWeight)} · No ${eth(milestone.noWeight)} · Turnout ${eth(votesCast)} / ${eth(campaign.snapshot)} (quorum ≥ 50%; approval requires yes > 50% of votes cast; ties fail)</small></div>`;
   }
+  const outcome = milestone.status === 2
+    ? `<p class="dialog-note">Approved: ${eth(milestone.yesWeight)} yes, ${eth(milestone.noWeight)} no; turnout ${eth(votesCast)} / ${eth(campaign.snapshot)} met quorum, and yes votes exceeded half of votes cast.</p>`
+    : milestone.status === 3
+      ? `<p class="dialog-note">${votesCast * 2n < campaign.snapshot
+        ? `Not approved: ${eth(milestone.yesWeight)} yes, ${eth(milestone.noWeight)} no; turnout ${eth(votesCast)} did not meet the 50% quorum of ${eth(campaign.snapshot)}.`
+        : `Not approved: ${eth(milestone.yesWeight)} yes, ${eth(milestone.noWeight)} no; yes votes did not exceed half of votes cast, so a tie or no majority fails.`}</p>`
+      : "";
   const safeEvidenceUrl = evidenceHref(milestone.evidenceURI);
   const evidence = milestone.evidenceURI
     ? `${safeEvidenceUrl ? `<a href="${safeEvidenceUrl}" target="_blank" rel="noopener noreferrer">Evidence</a>` : escapeHtml(milestone.evidenceURI)} · <code>${escapeHtml(milestone.evidenceHash)}</code>`
     : "Evidence not submitted";
-  return `<div class="milestone-item ${active ? "is-active" : ""}"><div class="milestone-number">${index + 1}</div><div class="milestone-detail"><div class="milestone-title-line"><strong>${escapeHtml(milestone.description)}</strong><span>${(Number(milestone.allocationBps) / 100).toFixed(2)}%</span><span class="state-pill">${milestoneLabels[milestone.status] ?? "Unknown"}</span></div><div class="evidence-line">${evidence}</div>${actions}</div></div>`;
+  return `<div class="milestone-item ${active ? "is-active" : ""}"><div class="milestone-number">${index + 1}</div><div class="milestone-detail"><div class="milestone-title-line"><strong>${escapeHtml(milestone.description)}</strong><span>${(Number(milestone.allocationBps) / 100).toFixed(2)}%</span><span class="state-pill">${milestoneLabels[milestone.status] ?? "Unknown"}</span></div><div class="evidence-line">${evidence}</div>${submissionInfo}${actions}${outcome}</div></div>`;
 }
 
 function renderCampaign(campaign: Campaign): string {
@@ -308,7 +326,10 @@ function renderCampaign(campaign: Campaign): string {
   if (canContribute) action = `<div class="inline-action"><input class="form-input contribution-input" data-contribution="${address}" type="number" min="0.000000000000000001" step="any" placeholder="Amount (ETH)" aria-label="Contribution amount" /><button class="secondary-button" data-action="contribute" data-address="${address}" type="button">Contribute</button></div>`;
   else if (canFinalizeFunding) action = `<button class="secondary-button" data-action="fail-funding" data-address="${address}" type="button">Finalize failed funding</button>`;
   else if (canWithdraw) action = `<button class="secondary-button" data-action="withdraw" data-address="${address}" type="button">Withdraw ${eth(campaign.payout)}</button>`;
-  else if (canRefund) action = `<button class="secondary-button" data-action="refund" data-address="${address}" type="button">Claim proportional refund</button>`;
+  else if (canRefund) {
+    const refundAmount = proportionalRefund(campaign.contribution, campaign.refundPool, campaign.snapshot);
+    action = `<button class="secondary-button" data-action="refund" data-address="${address}" type="button">Claim ${eth(refundAmount)} proportional refund</button>`;
+  }
   else if (campaign.state === 2 && campaign.refundClaimed) action = `<span class="muted-copy">Refund already claimed</span>`;
   const yourContribution = signerAddress ? `Your contribution: ${eth(campaign.contribution)}` : "Connect a wallet on this network to contribute and vote.";
   const milestones = campaign.milestones.map((milestone, index) => renderMilestone(milestone, index, campaign)).join("");
@@ -339,16 +360,47 @@ async function refreshIndexedSearch(): Promise<void> {
   const sequence = ++indexSearchSequence;
   try {
     const statusCode: Record<CampaignFilter, string> = { all:"", funding:"0", active:"1", refundable:"2", completed:"3" };
-    const params = new URLSearchParams({ q: campaignQuery, state: statusCode[campaignFilter] });
+    const params = new URLSearchParams({ q: campaignQuery, state: statusCode[campaignFilter], chainId: CHAIN_ID.toString() });
     const response = await fetch(`/api/campaigns?${params}`);
     if (!response.ok) throw new Error("Campaign index unavailable");
-    const body = await response.json() as { campaigns?: Array<{ address: string }> };
+    const body = await response.json() as {
+      chainId?: number;
+      indexedThrough?: number;
+      indexedHash?: string;
+      campaigns?: Array<{ address: string }>;
+    };
     if (sequence !== indexSearchSequence) return;
-    indexedAddresses = new Set((body.campaigns ?? []).map((item) => item.address.toLowerCase()));
+    const indexedThrough = Number(body.indexedThrough);
+    const indexedBlock = Number.isSafeInteger(indexedThrough) && indexedThrough >= 0
+      ? await provider.getBlock(indexedThrough)
+      : null;
+    if (sequence !== indexSearchSequence) return;
+    if (!indexIsCurrent(
+      Number(body.chainId),
+      Number(CHAIN_ID),
+      indexedThrough,
+      chainSnapshotBlock,
+      String(body.indexedHash ?? ""),
+      indexedBlock?.hash ?? "",
+    )) {
+      indexedAddresses = null;
+      setIndexStatus("Campaign index is behind the current chain snapshot; showing canonical on-chain results.");
+    } else {
+      indexedAddresses = new Set((body.campaigns ?? []).map((item) => item.address.toLowerCase()));
+      setIndexStatus(`Search index is current through block ${indexedThrough}; balances and campaign state are read from the chain.`);
+    }
   } catch {
-    if (sequence === indexSearchSequence) indexedAddresses = null;
+    if (sequence === indexSearchSequence) {
+      indexedAddresses = null;
+      setIndexStatus("Campaign index unavailable; showing canonical on-chain results.");
+    }
   }
   if (sequence === indexSearchSequence) renderCampaignList();
+}
+
+function setIndexStatus(message: string): void {
+  const status = document.querySelector<HTMLElement>("#index-status");
+  if (status) status.textContent = message;
 }
 
 async function connectWallet(): Promise<void> {

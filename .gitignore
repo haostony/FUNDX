@@ -16,6 +16,7 @@ frontend/public/contracts/*-abi.json
 artifacts/
 cache/
 coverage/
+test-results/
 typechain-types/
 
 # Foundry

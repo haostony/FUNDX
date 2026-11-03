@@ -5,6 +5,8 @@ const { JsonRpcProvider, Contract, Interface } = require("ethers");
 const { ensureSchema, persistBlock } = require("./schema.cjs");
 
 async function main() {
+  const envFile = path.resolve(__dirname, "../.env");
+  if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
   const chainId = BigInt(process.env.CHAIN_ID || "31337");
   const rpcUrl = process.env.RPC_URL || "http://127.0.0.1:8545";
   const deploymentPath = process.env.DEPLOYMENT_FILE || path.resolve(__dirname, "../../frontend/public/deployments", `${chainId}.json`);

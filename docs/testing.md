@@ -1,10 +1,13 @@
-# FUNDX MVP Testing
+# FUNDX Test Plan and Verification
 
-## Automated Commands
+The full case-by-case plan, requirements links, preconditions, expected outcomes, execution status and risk are in [test-plan.md](test-plan.md). The feature coverage matrix is [feature-status.md](feature-status.md). This document summarizes test commands and distinguishes local results, required PostgreSQL integration, browser testing, and student verification.
 
-Run from the repository root:
+## Commands
+
+Run at the repository root:
 
 ```sh
+npm ci
 npm run lint
 npm run check
 npm test
@@ -15,61 +18,49 @@ npm run test:browser
 npm run build
 ```
 
-The GitHub Actions workflow in this feature branch is configured to run the same checks on pushes and pull requests to `main`; this branch has not been pushed, so no GitHub Actions run for these changes is recorded yet. The integration smoke test deploys to Hardhat's local in-process EVM, creates a campaign, funds it, submits evidence, votes, finalizes, and withdraws the payout. It does not connect to a public chain or require secrets.
+## What the tests cover
 
-## Current Contract Coverage
+- **Contract rules:** campaign input/deadline validation, goal cap, creator exclusion, frozen funding snapshot, evidence permissions and hash, milestone order, vote eligibility and duplicate prevention, vote deadlines, exact quorum boundary, insufficient quorum, strict-majority/tie rejection, payout accounting, failed funding, expired/rejected milestone refunds, one-time claims, fixed-pool partial refunds, rounding dust, unsolicited Ether isolation, and reentrant withdrawals.
+- **Generated contribution sequences:** ten deterministic contribution distributions assert raised funds, escrow balance, goal cap, and funding snapshot. This is not exhaustive property fuzzing over arbitrary governance/refund action sequences.
+- **Frontend logic:** search/filter, action availability by role and campaign state, wallet/network validation and account changes, error messages, proportional integer refund calculation, and index-chain/cursor freshness.
+- **Backend store mock:** idempotent event insertion and reorg rewind behavior. This is unit/mock coverage, not PostgreSQL integration.
+- **PostgreSQL integration:** requires `TEST_DATABASE_URL` and uses a real PostgreSQL database to check duplicate event delivery, block replacement, cursor persistence/restart, and transaction rollback when event persistence fails. The CI workflow starts an isolated PostgreSQL service, checks connectivity, and supplies this variable. The test fails rather than skips when the variable is missing.
+- **Local-EVM integration:** Hardhat in-process smoke test deploys, funds, submits evidence, votes, finalizes, and withdraws. It does not involve a browser.
+- **Browser-to-chain E2E:** Playwright launches Chromium, a separate local Hardhat RPC, and Vite on isolated ports. A simulated injected EIP-1193 provider (not MetaMask) forwards account and transaction RPC requests to unlocked local Hardhat accounts. It covers wallet rejection/approval, campaign creation, multiple backers, evidence, voting, full payout, a separate partial-refund campaign, account switches, and page reload.
+- **Manual MetaMask:** not performed in this environment. Follow the checklist below with the actual MetaMask extension and only local throwaway accounts.
 
-The Hardhat suite covers:
+## Local results recorded in this work session
 
-- Factory creation, isolated campaign addresses, and invalid allocations.
-- The 1-90 day funding deadline boundary, goal cap, creator exclusion, and funding snapshot.
-- Creator-only milestone submission, evidence validation/freeze, and ordered milestones.
-- Eligible voters, creator/ineligible rejection, immutable duplicate-vote rejection, and voting deadlines.
-- Quorum and strict approval boundaries, including insufficient quorum and ties.
-- Cumulative payout accounting, withdrawal liability, and remaining escrow after partial release.
-- Funding failure refunds, expired milestone refunds, one-time claims, and fixed-pool proportional rounding.
-- Reentrant payout recipient protection.
-
-## Verification Recorded
-
-Executed locally during implementation on October 19, 2026, after a successful `npm ci`:
+After the code changes described in [m3-feedback-resolution.md](m3-feedback-resolution.md):
 
 - `npm run lint`: passed.
-- `npm run check`: passed frontend TypeScript and Hardhat compilation.
-- `npm test`: 13 passing contract tests.
-- `npm run test:integration`: 1 passing local-EVM workflow smoke test.
-- `npm run build`: passed frontend production build and contract compilation.
-- Browser/local-RPC manual smoke: created a campaign, made two local-account contributions totaling 1 ETH, submitted milestone evidence, cast two votes, advanced local time, finalized, withdrew 0.4 ETH, expired the next milestone, and claimed proportional 0.24/0.36 ETH refunds. Confirmed final remaining escrow was 0. The browser test adapter forwarded actual JSON-RPC transactions to unlocked Hardhat accounts; it was not a MetaMask UI test.
-- `npm audit` during clean install reported 58 dependency advisories (19 low, 13 moderate, 25 high, 1 critical), primarily in the existing Hardhat/toolbox development tree. No major framework migration was applied; review before any non-local use.
+- `npm run check`: passed.
+- `npm test`: 19 contract tests passed.
+- `npm run test:frontend`: 8 frontend logic tests passed.
+- `npm run test:browser`: full Chromium/local-chain UI lifecycle passed, including wallet rejection, pending/approved transaction, full three-milestone success, page reload, and the partial-refund campaign.
+- `npm run test:integration`: one local-EVM smoke test passed.
+- `npm run test:backend`: in-memory persistence test passed; the PostgreSQL test was not run locally because Docker/PostgreSQL and `TEST_DATABASE_URL` were unavailable. It now fails rather than silently skipping if `TEST_DATABASE_URL` is missing. The hosted CI PostgreSQL run will be recorded after the pull request check completes.
+- `npm run build`: passed.
 
-These are implementation-session checks, not the students' independent verification. The team must rerun the commands and personally verify the scenarios below.
+These are session results, not the team's independent verification and not a remote GitHub Actions run. `npm ci` reported 72 dependency advisories (19 low, 31 moderate, 21 high, 1 critical) in the dependency tree. The contracts are not audited.
 
-## Product-readiness change verification
+## CI
 
-On October 21, 2026, the updated code passed `npm run lint`, `npm run check`,
-`npm test` (14 passing), `npm run test:integration` (1 passing),
-`npm run test:frontend` (6 passing), and `npm run build`. The Sepolia deployment
-path was not run because it requires a configured RPC endpoint, a dedicated
-testnet deployer key, and an Etherscan API key.
+`.github/workflows/ci.yml` runs locked dependency install, lint, type/compile, contract tests, frontend logic tests, Chromium browser tests, backend tests with its PostgreSQL service, local-EVM smoke, and production build. The browser run writes a screenshot/trace into ignored `test-results/`; CI uploads diagnostics when the job fails. Before backend tests, CI checks both that `TEST_DATABASE_URL` is configured and that PostgreSQL accepts a query. The PostgreSQL test itself fails if that variable is missing. Remote Actions results must be inspected on the pull request before reporting CI passed; a repository administrator must verify branch protection and required checks.
 
-## Team Verification Checklist
+## Required team checklist
 
-- [ ] Use separate local accounts for creator and at least two backers.
-- [ ] Confirm funding stops exactly at goal and creator contribution is rejected.
-- [ ] Confirm evidence URI/hash do not change after voting opens.
-- [ ] Confirm duplicate/ineligible votes fail and account/network switches refresh eligibility.
-- [ ] Confirm insufficient quorum/tie reject, and no transaction finalizes before the vote deadline.
-- [ ] Confirm milestone release is exact, creator withdrawal is one-time, and previous release is excluded from later refunds.
-- [ ] Confirm each backer can claim once, in either order, with the documented integer-rounding dust.
-- [ ] Explain that Hardhat accounts are public throwaway keys and never use them on public networks.
-
-## Milestone 4 Additions
-
-- `npm run test:backend` checks event idempotency and block replacement; the PostgreSQL integration test runs when `TEST_DATABASE_URL` is set and is enabled in CI.
-- A property-style contract test exercises ten generated contribution distributions and checks that raised funds, escrow balance, goal cap, and funding snapshot remain consistent.
-- `npm run test:browser` launches Chromium, a local Hardhat node, and Vite; an injected EIP-1193 test wallet exercises connect, transaction rejection, and approved campaign creation. It does not automate MetaMask's own extension interface.
-- Frontend form and transaction-state browser tests remain planned.
-
-## Not Yet Covered
-
-The indexer currently rebuilds its full derived tables when it detects a changed cursor block; deeper multi-block reorganization testing remains planned. The MetaMask extension UI still needs a manual check. The PostgreSQL-backed integration test requires `TEST_DATABASE_URL`; it is skipped when no database is configured. Contracts are not audited. These gaps are explicit limitations, not passing tests.
+- [ ] Compare the feature matrix to the accepted Milestone 1 scope and confirm every Must requirement.
+- [ ] Fill the official group number, roster names, IDs, emails, and submission date from course records.
+- [ ] Start the local Hardhat node and deploy the factory; add MetaMask network `http://127.0.0.1:8545`, chain ID `31337`, currency `ETH`.
+- [ ] Import only the local Hardhat throwaway accounts into MetaMask. Use account 0 as creator and accounts 1 and 2 as backers; never use these keys on a public network.
+- [ ] Open the UI, connect as creator, create a campaign, and verify the actual MetaMask transaction prompt, confirmation, and mined status.
+- [ ] Switch to each backer account, contribute until the goal is exactly reached, and verify a further contribution and creator contribution are rejected.
+- [ ] As creator, submit an HTTPS evidence URL; as backers, verify the displayed reference and URI hash, then approve using separate MetaMask accounts.
+- [ ] Verify MetaMask network/account change handling, one deliberately rejected transaction, one confirmed transaction, and wallet reconnect after page reload.
+- [ ] Complete the successful three-milestone path, finalize after each deadline, withdraw creator payouts, and compare the on-screen amount with wallet balance changes after accounting for gas.
+- [ ] In a separate campaign, approve the first milestone, expire the next, withdraw any creator payout liability, and claim each backer's proportional refund; compare amounts and balances after gas.
+- [ ] Verify the exact 50% quorum rule, strict yes majority, tie rejection, duplicate vote rejection, and deadline boundaries with the contract tests or local demo.
+- [ ] Run the PostgreSQL test with an isolated `TEST_DATABASE_URL` and inspect actual CI logs; verify it executes (not skipped).
+- [ ] Explain that local wallet balances change by transfer amounts plus gas.
+- [ ] Never use local Hardhat private keys on a public network.

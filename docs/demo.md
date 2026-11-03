@@ -1,10 +1,13 @@
-# FUNDX Local MVP Demo
+# FUNDX Local Demo
 
-## Prerequisites
+This walkthrough runs on a local Hardhat chain with test ETH. Do not import Hardhat demo keys into a public network or use real funds.
+
+## Requirements and installation
 
 - Node.js 22+ and npm.
-- MetaMask or another EIP-1193 wallet in a browser.
-- Five terminals in the repository root and Docker Compose.
+- Docker Desktop with Docker Compose if demonstrating PostgreSQL search/activity.
+- MetaMask (or another EIP-1193 wallet) for the manual wallet demo.
+- Six terminals in the project root for the full stack.
 
 Install dependencies once:
 
@@ -12,80 +15,154 @@ Install dependencies once:
 npm ci
 ```
 
-## Start and Deploy
+Optional local settings are in `backend/.env.example` and `frontend/.env.example`. Copy them to `backend/.env` and `frontend/.env.local` only if you need to override defaults. Do not commit environment files or secrets. The backend loads `backend/.env`; Vite loads `frontend/.env.local`.
 
-In terminal 1:
+## Start the full stack
+
+**Terminal 1 — local chain**
 
 ```sh
 npm run chain
 ```
 
-Hardhat prints 20 well-known accounts with 10,000 test ETH each. These private keys are public and unsafe on every public network. Use them only with the local Hardhat chain.
+Hardhat prints 20 public, throwaway accounts with 10,000 test ETH. The first three are the creator/backer fixtures below. Their keys are unsafe on every public chain.
 
-In terminal 2:
+**Terminal 2 — deploy contracts**
 
 ```sh
 npm run deploy:local
 ```
 
-This deploys the factory only to chain 31337 and writes its address and compiled ABIs into ignored files under `frontend/public/`.
+This deploys the factory to chain `31337` and writes the local deployment address and compiled ABIs for the frontend.
 
-In terminal 3:
-
-```sh
-npm run dev
-```
-
-Start the PostgreSQL service and indexer in terminal 4:
+**Terminal 3 — PostgreSQL**
 
 ```sh
 docker compose up -d postgres
+```
+
+The compose service creates a local `fundx` database. It is not intended for public or production use.
+
+**Terminal 4 — event indexer**
+
+```sh
 npm run indexer
 ```
 
-Start the campaign search API in terminal 5:
+The indexer starts from the recorded deployment block, persists events and a block/hash cursor, and polls for new blocks. Leave this terminal running.
+
+**Terminal 5 — read API**
 
 ```sh
 npm run api
 ```
 
-Open `http://localhost:5173`. In the wallet, add Hardhat Local with RPC `http://127.0.0.1:8545`, chain ID `31337`, and currency symbol `ETH`. Import local account 0 as creator and accounts 1 and 2 as backers.
+The API is read-only. Health check: [http://localhost:3000/health](http://localhost:3000/health).
 
-The PostgreSQL index is derived from contract events. Wait for the indexer to catch up before using search. The frontend falls back to chain-loaded search if the API is unavailable. The chain remains the source of truth for transaction eligibility and balances.
+**Terminal 6 — dashboard**
 
-## Core Flow
+```sh
+npm run dev
+```
 
-1. Connect account 0 and create a 1 ETH campaign with a short public project description, the default three allocations (40%, 30%, 30%), and 7-day funding period. The description is permanently stored on-chain.
-2. Connect account 1 and contribute `0.4 ETH`; connect account 2 and contribute `0.6 ETH`. The campaign becomes Active at the exact goal.
-3. Reconnect account 0, submit a milestone with an HTTPS evidence URL, and confirm the displayed URI/hash.
-4. Reconnect accounts 1 and 2 and each approve once. The creator cannot vote.
-5. Advance local time beyond the voting window:
+Open [http://localhost:5173](http://localhost:5173). To use separate browser sessions for creator and backers, open the second dashboard with:
+
+```sh
+npm run dev --prefix frontend -- --host 0.0.0.0 --port 5174 --strictPort
+```
+
+Use separate browser profiles or wallets; both dashboards connect to the same local chain.
+
+## Wallet setup
+
+Add a custom wallet network:
+
+- Network: `Hardhat Local`
+- RPC: `http://127.0.0.1:8545`
+- Chain ID: `31337`
+- Currency: `ETH`
+
+Import account 0 as creator and accounts 1 and 2 as backers using the private keys printed by the local node. Use only these public throwaway keys on this local chain.
+
+## Successful campaign: all milestones pass
+
+1. Connect account 0, create `FUNDX Success Demo` with goal `1 ETH`, three milestones, and the default allocations `40% / 30% / 30%`. The creator may edit those three percentages before creation if they remain positive and total 100%; the terms cannot be edited after deployment.
+   - **Expected:** state `Funding`; raised `0 / 1 ETH`; no escrow contributions yet.
+2. Switch to account 1 and contribute `0.4 ETH`. Switch to account 2 and contribute `0.6 ETH`.
+   - **Expected:** state changes to `Active` immediately at exactly `1 ETH`; raised `1 / 1 ETH`; voting snapshot `1 ETH`; further contributions are disabled/rejected.
+3. Switch to the creator and submit an HTTP(S) evidence URL for milestone 1.
+   - **Expected:** the milestone enters `Voting`; the UI shows the URL reference and its URI hash. This is not a file upload, and the hash does not verify the remote content.
+4. Switch to each backer and approve once.
+   - **Expected:** each vote is weighted by the original `0.4 / 0.6 ETH` contribution. Turnout is `1 / 1 ETH`, quorum is met, and yes weight is `1 ETH`.
+5. In a terminal, advance local time past the 72-hour vote window:
 
    ```sh
    npm run demo:advance-vote
    ```
 
-6. Refresh, then finalize the vote from any connected account. Reconnect the creator and withdraw the approved allocation. For the first default milestone, that is `0.4 ETH`.
-7. To demonstrate recovery after a stalled next milestone, advance local time:
+   Refresh, then finalize the vote from any connected account.
+   - **Expected:** milestone 1 is approved; a `0.4 ETH` creator payout liability is recorded; `0.6 ETH` remains in escrow.
+6. Connect the creator and withdraw.
+   - **Expected transfer:** creator receives `0.4 ETH` before gas; remaining escrow `0.6 ETH`.
+7. Repeat evidence submission, two backer votes, time advancement, finalization, and creator withdrawal for milestones 2 and 3.
+   - **Expected transfers:** milestone 2 pays `0.3 ETH` (cumulative released `0.7 ETH`, escrow `0.3 ETH`); milestone 3 pays `0.3 ETH` (cumulative released `1 ETH`, escrow `0 ETH`). Campaign status becomes `Completed`.
+
+## Partial completion followed by a stalled milestone and refunds
+
+Start a fresh local campaign named `FUNDX Partial Refund Demo`, with a `1 ETH` goal and allocations `40% / 30% / 30%`.
+
+1. Fund it with account 1 contributing `0.4 ETH` and account 2 contributing `0.6 ETH`.
+   - **Expected:** state `Active`, raised `1 ETH`, snapshot `1 ETH`.
+2. Submit evidence and have both backers approve milestone 1; advance time and finalize.
+   - **Expected:** approved payout `0.4 ETH`; remaining refundable escrow basis `0.6 ETH`. Connect the creator and withdraw `0.4 ETH` before proceeding.
+3. Do not submit evidence for milestone 2. Advance local time beyond the 30-day submission deadline:
 
    ```sh
    npm run demo:expire-milestone
    ```
 
-8. Refresh and enable refunds. The two backers can claim `0.24 ETH` and `0.36 ETH` from the remaining `0.6 ETH`; earlier released funds are not refunded.
+   Refresh the page and submit the `Enable refunds (milestone expired)` transaction.
+   - **Expected:** campaign state `Refundable`; refund pool `0.6 ETH`; milestone 1's `0.4 ETH` release is excluded and cannot be recovered.
+4. Connect backer account 1 and claim the UI-displayed `0.24 ETH` refund. Connect account 2 and claim `0.36 ETH`.
+   - **Expected transfers:** account 1 receives `0.24 ETH` before gas; account 2 receives `0.36 ETH` before gas; total refunded `0.6 ETH`; remaining refundable escrow is `0 ETH`. Claims use one fixed snapshot, so claim order does not change the amounts.
+   - The backers' net loss before gas is their share of the already released `0.4 ETH` (account 1: `0.16 ETH`; account 2: `0.24 ETH`).
 
-The time commands alter only the local Hardhat chain and require a transaction for expiry/finalization. The UI waits for confirmation and then refreshes state from one block snapshot.
+Amounts above are campaign transfers, not exact native-wallet balance deltas. Wallet balance deltas also include transaction gas.
+
+## Governance details shown in the UI
+
+- Funding closes when the exact goal is reached; overfunding is rejected.
+- Voting lasts 72 hours after evidence submission. Each original backer contribution is that backer's fixed voting weight; the creator cannot vote.
+- Quorum is at least 50% of the funding snapshot. Approval requires yes weight strictly greater than half of votes cast; a tie fails.
+- A vote, payout, funding-failure finalization, expiry, or refund requires an on-chain transaction. A deadline alone does not run code.
+- The evidence URL and hash are public. The URL's contents are not uploaded or independently verified.
+
+## Verification commands
+
+```sh
+npm run lint
+npm run check
+npm test
+npm run test:integration
+npm run test:frontend
+npm run test:backend
+npm run test:browser
+npm run build
+```
+
+`npm run test:backend` requires `TEST_DATABASE_URL` for its actual PostgreSQL integration test and fails if it is missing. `npm run test:browser` uses Playwright Chromium and a simulated injected EIP-1193 provider forwarding requests to an isolated local chain; it does not automate MetaMask's extension interface.
 
 ## Reset
 
-Stop the chain with Ctrl+C, then start it again with `npm run chain`. The new chain has no deployments or campaigns. In another terminal, rerun `npm run deploy:local`; refresh the browser. The previous generated address and ABI files are overwritten.
+Stop the chain with Ctrl+C and restart `npm run chain`. Redeploy with `npm run deploy:local`, then refresh the dashboard. Restarting Hardhat clears campaigns and account balances. To discard the local PostgreSQL demo data as well, stop the stack with `docker compose down -v`; this deletes the local Docker volume.
 
 ## Troubleshooting
 
-- **Local chain unavailable:** confirm terminal 1 is listening at port 8545.
-- **Deployment files missing:** run `npm run deploy:local` after starting the chain.
-- **Wrong network:** switch the wallet to chain 31337 and reconnect.
-- **Transaction fails for insufficient funds:** use one of the local accounts printed by Hardhat.
-- **Vote/finalize remains unavailable:** refresh after mining; use `npm run demo:advance-vote` only on the local chain.
+- Chain unavailable: check terminal 1 and port 8545.
+- Missing deployment/ABI files: start the chain, then rerun `npm run deploy:local`.
+- Wrong network or wallet account: select chain 31337 and reconnect; creator and backers need separate accounts.
+- Search index behind: keep the indexer running; the UI marks lag and falls back to on-chain-loaded results.
+- PostgreSQL/API unavailable: check `docker compose ps`, terminal 5, and `/health`; campaign transactions still use canonical contract state.
+- Finalize or expire action unavailable: refresh after the deadline and use a local-only time-advance script. Never run these time scripts against a public network.
 
-No public testnet is configured or deployed. Selecting a testnet and deployment process is deferred to a team decision for Milestone 4; do not send funds or deploy publicly as part of this demo.
+No public deployment is part of this demo. Optional Sepolia tooling and its requirements are in [testnet.md](testnet.md).

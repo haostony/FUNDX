@@ -110,6 +110,13 @@ describe("CampaignFactory and Campaign", function () {
       .to.be.revertedWithCustomError(campaign, "WrongState");
   });
 
+  it("rejects contributions at the exact funding deadline", async function () {
+    const { campaign, backerA, fundingDeadline } = await deployCampaign();
+    await network.provider.send("evm_setNextBlockTimestamp", [fundingDeadline]);
+    await expect(campaign.connect(backerA).contribute({ value: 1n }))
+      .to.be.revertedWithCustomError(campaign, "DeadlinePassed");
+  });
+
   it("enforces the one-to-ninety day funding deadline range", async function () {
     const [creator] = await ethers.getSigners();
     const factory = await ethers.deployContract("CampaignFactory");
@@ -159,6 +166,30 @@ describe("CampaignFactory and Campaign", function () {
     expect(await campaign.state()).to.equal(2n);
   });
 
+  it("rejects a vote exactly at the voting deadline", async function () {
+    const { campaign, creator, backerA, backerB } = await deployCampaign();
+    await fundToGoal(campaign, backerA, backerB);
+    const evidence = "https://example.test/deadline-vote";
+    await campaign.connect(creator).submitMilestone(evidence, ethers.keccak256(ethers.toUtf8Bytes(evidence)));
+    const milestone = await campaign.getMilestone(0);
+    await network.provider.send("evm_setNextBlockTimestamp", [Number(milestone.votingEndsAt)]);
+    await expect(campaign.connect(backerA).vote(true))
+      .to.be.revertedWithCustomError(campaign, "VotingClosed");
+  });
+
+  it("permits finalization at the exact voting deadline", async function () {
+    const { campaign, creator, backerA, backerB } = await deployCampaign();
+    await fundToGoal(campaign, backerA, backerB);
+    const evidence = "https://example.test/deadline-finalize";
+    await campaign.connect(creator).submitMilestone(evidence, ethers.keccak256(ethers.toUtf8Bytes(evidence)));
+    const milestone = await campaign.getMilestone(0);
+    await network.provider.send("evm_setNextBlockTimestamp", [Number(milestone.votingEndsAt)]);
+    await expect(campaign.finalizeMilestone())
+      .to.emit(campaign, "MilestoneFinalized")
+      .withArgs(0n, false, false, 0n, 0n);
+    expect(await campaign.state()).to.equal(2n);
+  });
+
   it("rejects a vote without quorum even when all cast weight supports it", async function () {
     const { campaign, creator, backerA, backerB } = await deployCampaign();
     await fundToGoal(campaign, backerA, backerB, 100n, 900n);
@@ -172,6 +203,21 @@ describe("CampaignFactory and Campaign", function () {
 
     expect(await campaign.state()).to.equal(2n);
     expect(await campaign.refundPoolSnapshot()).to.equal(1000n);
+  });
+
+  it("accepts exactly 50% turnout when yes votes exceed half of votes cast", async function () {
+    const { campaign, creator, backerA, backerB } = await deployCampaign();
+    await fundToGoal(campaign, backerA, backerB, 500n, 500n);
+    const evidence = "https://example.test/exact-quorum";
+    await campaign.connect(creator).submitMilestone(evidence, ethers.keccak256(ethers.toUtf8Bytes(evidence)));
+    await campaign.connect(backerA).vote(true);
+    await network.provider.send("evm_increaseTime", [VOTING_DURATION + 1]);
+    await network.provider.send("evm_mine");
+
+    await expect(campaign.finalizeMilestone())
+      .to.emit(campaign, "MilestoneFinalized")
+      .withArgs(0n, true, true, 500n, 0n);
+    expect(await campaign.releasedTotal()).to.equal(300n);
   });
 
   it("rejects a 50/50 tie at the strict approval threshold", async function () {
@@ -206,6 +252,7 @@ describe("CampaignFactory and Campaign", function () {
   it("releases cumulative allocation targets exactly and completes after all milestones", async function () {
     const { campaign, creator, backerA, backerB } = await deployCampaign();
     await fundToGoal(campaign, backerA, backerB);
+    await expect(campaign.connect(creator).withdrawPayout()).to.be.revertedWithCustomError(campaign, "InvalidCampaign");
 
     await submitVoteAndFinalize(campaign, creator, [[backerA, true], [backerB, true]]);
     expect(await campaign.releasedTotal()).to.equal(300n);
@@ -224,6 +271,7 @@ describe("CampaignFactory and Campaign", function () {
       .withArgs(creator.address, 1000n);
     expect(await campaign.payoutLiability()).to.equal(0n);
     expect(await ethers.provider.getBalance(await campaign.getAddress())).to.equal(0n);
+    await expect(campaign.connect(creator).withdrawPayout()).to.be.revertedWithCustomError(campaign, "InvalidCampaign");
   });
 
   it("refunds failed campaigns proportionally and prevents a second claim", async function () {

@@ -59,6 +59,26 @@ jobs:
       - name: Run wallet browser tests
         run: npm run test:browser
 
+      - name: Upload browser diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wallet-browser-diagnostics
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Verify PostgreSQL integration database
+        run: |
+          node -e "
+            if (!process.env.TEST_DATABASE_URL) throw new Error('TEST_DATABASE_URL is required');
+            const { Pool } = require('pg');
+            const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+            pool.query('SELECT 1')
+              .then(() => pool.end())
+              .catch(async (error) => { await pool.end(); throw error; });
+          "
+
       - name: Run indexer and database tests
         run: npm run test:backend
 

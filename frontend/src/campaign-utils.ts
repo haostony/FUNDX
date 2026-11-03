@@ -28,6 +28,29 @@ export function filterCampaigns<T extends CampaignSearchRecord>(
   });
 }
 
+export function proportionalRefund(contribution: bigint, refundPool: bigint, fundingSnapshot: bigint): bigint {
+  if (contribution < 0n || refundPool < 0n || fundingSnapshot <= 0n) {
+    throw new RangeError("Refund amounts must be non-negative and the funding snapshot must be positive.");
+  }
+  return contribution * refundPool / fundingSnapshot;
+}
+
+export function indexIsCurrent(
+  indexedChainId: number,
+  expectedChainId: number,
+  indexedThrough: number,
+  chainSnapshot: number,
+  indexedHash: string,
+  canonicalHash: string,
+): boolean {
+  return Number.isSafeInteger(indexedThrough)
+    && Number.isSafeInteger(chainSnapshot)
+    && indexedThrough >= chainSnapshot
+    && indexedChainId === expectedChainId
+    && /^0x[0-9a-f]{64}$/i.test(indexedHash)
+    && indexedHash.toLowerCase() === canonicalHash.toLowerCase();
+}
+
 export type CampaignActionContext = {
   state: number;
   isCreator: boolean;
@@ -53,7 +76,7 @@ export function availableCampaignActions(context: CampaignActionContext): string
     if (context.votingOpen && context.isBacker && !context.isCreator && !context.hasVoted) actions.push("vote");
     if (context.votingEnded) actions.push("finalize-vote");
   }
-  if ((context.state === 1 || context.state === 3) && context.isCreator && context.hasPayout) actions.push("withdraw");
+  if ((context.state === 1 || context.state === 2 || context.state === 3) && context.isCreator && context.hasPayout) actions.push("withdraw");
   if (context.state === 2 && context.isBacker && !context.refundClaimed) actions.push("claim-refund");
   return actions;
 }

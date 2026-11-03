@@ -126,6 +126,7 @@ h2 { margin-bottom: 0; font: 500 26px/1.2 "Playfair Display", Georgia, serif; }
 .vote-actions small { flex: 1 1 100%; color: #858980; font-size: 9px; }
 .secondary-button:disabled { cursor: not-allowed; opacity: .45; }
 .muted-copy { color: #858980; font-size: 10px; }
+.index-status { margin: -4px 0 12px; color: #777b70; font-size: 10px; line-height: 1.5; }
 .transaction-status { margin: 0 0 12px; padding: 11px 13px; color: #4e584d; background: #e9efe7; border-left: 3px solid #638b68; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
 .transaction-status[data-state="pending"] { color: #74572c; background: #f5efdf; border-color: #ce8b35; }
 .transaction-status[data-state="failed"], .transaction-status[data-state="rejected"] { color: #873344; background: #f3e7e6; border-color: var(--accent); }

@@ -1,7 +1,7 @@
 # FUNDX - Milestone 3 MVP
 
 **Due:** October 24, 2026
-**Status:** Implementation draft; team members must rerun checks, review the code, and fill in group/roster details before submission.
+**Status:** Historical Milestone 3 implementation snapshot. Its deferred-backend and test-status descriptions refer to that milestone only; consult [Milestone 4](milestone-4.md) and the [current feature matrix](feature-status.md) for the current repository.
 
 ## Team Information
 
