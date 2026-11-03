@@ -15,7 +15,7 @@ Install dependencies once:
 npm ci
 ```
 
-Optional local settings are in `backend/.env.example` and `frontend/.env.example`. Copy them to `backend/.env` and `frontend/.env.local` only if you need to override defaults. Do not commit environment files or secrets. The backend loads `backend/.env`; Vite loads `frontend/.env.local`.
+Optional local settings are in `backend/.env.example` and `frontend/.env.example`. Copy them to `backend/.env` and `frontend/.env.local` only if you need to override defaults. For the development-only voting time control, explicitly configure the loopback RPC by copying `frontend/.env.example` to `frontend/.env.local` with `VITE_CHAIN_ID=31337` and `VITE_RPC_URL=http://127.0.0.1:8545`, then restart Vite. Do not commit environment files or secrets. The backend loads `backend/.env`; Vite loads `frontend/.env.local`.
 
 ## Start the full stack
 
@@ -94,17 +94,13 @@ Import account 0 as creator and accounts 1 and 2 as backers using the private ke
    - **Expected:** the milestone enters `Voting`; the UI shows the URL reference and its URI hash. This is not a file upload, and the hash does not verify the remote content.
 4. Switch to each backer and approve once.
    - **Expected:** each vote is weighted by the original `0.4 / 0.6 ETH` contribution. Turnout is `1 / 1 ETH`, quorum is met, and yes weight is `1 ETH`.
-5. In a terminal, advance local time past the 72-hour vote window:
-
-   ```sh
-   npm run demo:advance-vote
-   ```
-
-   Refresh, then finalize the vote from any connected account.
+5. In the milestone's **Local development time control** panel, check the displayed current blockchain time and voting deadline, then choose **Advance past voting deadline**. If the deadline is already passed, refresh the campaign and use its separate **Finalize** button instead.
+   - **Important:** this control advances time for the entire local Hardhat chain; it cannot be reversed except by resetting the chain. It does not cast votes or finalize/approve the milestone.
+6. Submit the separate **Finalize** transaction from any connected account. The contract still applies its normal quorum and strict-majority rules.
    - **Expected:** milestone 1 is approved; a `0.4 ETH` creator payout liability is recorded; `0.6 ETH` remains in escrow.
-6. Connect the creator and withdraw.
+7. Connect the creator and withdraw.
    - **Expected transfer:** creator receives `0.4 ETH` before gas; remaining escrow `0.6 ETH`.
-7. Repeat evidence submission, two backer votes, time advancement, finalization, and creator withdrawal for milestones 2 and 3.
+8. Repeat evidence submission, two backer votes, time advancement, separate finalization, and creator withdrawal for milestones 2 and 3.
    - **Expected transfers:** milestone 2 pays `0.3 ETH` (cumulative released `0.7 ETH`, escrow `0.3 ETH`); milestone 3 pays `0.3 ETH` (cumulative released `1 ETH`, escrow `0 ETH`). Campaign status becomes `Completed`.
 
 ## Partial completion followed by a stalled milestone and refunds
@@ -113,7 +109,7 @@ Start a fresh local campaign named `FUNDX Partial Refund Demo`, with a `1 ETH` g
 
 1. Fund it with account 1 contributing `0.4 ETH` and account 2 contributing `0.6 ETH`.
    - **Expected:** state `Active`, raised `1 ETH`, snapshot `1 ETH`.
-2. Submit evidence and have both backers approve milestone 1; advance time and finalize.
+2. Submit evidence and have both backers approve milestone 1; use the local development time control, then separately finalize.
    - **Expected:** approved payout `0.4 ETH`; remaining refundable escrow basis `0.6 ETH`. Connect the creator and withdraw `0.4 ETH` before proceeding.
 3. Do not submit evidence for milestone 2. Advance local time beyond the 30-day submission deadline:
 
@@ -129,13 +125,17 @@ Start a fresh local campaign named `FUNDX Partial Refund Demo`, with a `1 ETH` g
 
 Amounts above are campaign transfers, not exact native-wallet balance deltas. Wallet balance deltas also include transaction gas.
 
+## Rejected vote followed by refunds
+
+For a faster refund-path demo, start a separate campaign, fund it to goal, and submit evidence for its first milestone. Cast a tied vote or leave turnout below 50%, then use the milestone's **Local development time control** to advance past the displayed vote deadline. Click the separate **Finalize** button. The unchanged contract rules should reject the vote, record no payout, and set the campaign to `Refundable`; backers can then claim the displayed proportional refunds. Advancing time alone never rejects or refunds a campaign.
+
 ## Governance details shown in the UI
 
 - Funding closes when the exact goal is reached; overfunding is rejected.
 - Voting lasts 72 hours after evidence submission. Each original backer contribution is that backer's fixed voting weight; the creator cannot vote.
 - Quorum is at least 50% of the funding snapshot. Approval requires yes weight strictly greater than half of votes cast; a tie fails.
 - A vote, payout, funding-failure finalization, expiry, or refund requires an on-chain transaction. A deadline alone does not run code.
-- The evidence URL and hash are public. The URL's contents are not uploaded or independently verified.
+- The evidence URL and hash are public. The URL's contents are not uploaded or independently verified. The development time control is visible only in Vite development mode with chain 31337 and an explicitly configured loopback `VITE_RPC_URL`; it sends Hardhat time methods directly to that RPC, not through MetaMask. Production builds and public networks do not expose the control.
 
 ## Verification commands
 
@@ -154,7 +154,7 @@ npm run build
 
 ## Reset
 
-Stop the chain with Ctrl+C and restart `npm run chain`. Redeploy with `npm run deploy:local`, then refresh the dashboard. Restarting Hardhat clears campaigns and account balances. To discard the local PostgreSQL demo data as well, stop the stack with `docker compose down -v`; this deletes the local Docker volume.
+Stop the chain with Ctrl+C and restart `npm run chain`. This resets the local blockchain clock, campaigns, and account balances; it is the only way to undo a time advance. Redeploy with `npm run deploy:local`, then refresh the dashboard. To discard the local PostgreSQL demo data as well, stop the stack with `docker compose down -v`; this deletes the local Docker volume.
 
 ## Troubleshooting
 
@@ -163,6 +163,6 @@ Stop the chain with Ctrl+C and restart `npm run chain`. Redeploy with `npm run d
 - Wrong network or wallet account: select chain 31337 and reconnect; creator and backers need separate accounts.
 - Search index behind: keep the indexer running; the UI marks lag and falls back to on-chain-loaded results.
 - PostgreSQL/API unavailable: check `docker compose ps`, terminal 5, and `/health`; campaign transactions still use canonical contract state.
-- Finalize or expire action unavailable: refresh after the deadline and use a local-only time-advance script. Never run these time scripts against a public network.
+- Finalize action unavailable: check the milestone's displayed voting deadline and blockchain time, use the development-only local time control if configured, then refresh. Never attempt time advancement on a public network.
 
 No public deployment is part of this demo. Optional Sepolia tooling and its requirements are in [testnet.md](testnet.md).

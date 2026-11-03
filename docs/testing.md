@@ -27,6 +27,7 @@ npm run build
 - **PostgreSQL integration:** requires `TEST_DATABASE_URL` and uses a real PostgreSQL database to check duplicate event delivery, block replacement, cursor persistence/restart, and transaction rollback when event persistence fails. The CI workflow starts an isolated PostgreSQL service, checks connectivity, and supplies this variable. The test fails rather than skips when the variable is missing.
 - **Local-EVM integration:** Hardhat in-process smoke test deploys, funds, submits evidence, votes, finalizes, and withdraws. It does not involve a browser.
 - **Browser-to-chain E2E:** Playwright launches Chromium, a separate local Hardhat RPC, and Vite on isolated ports. A simulated injected EIP-1193 provider (not MetaMask) forwards account and transaction RPC requests to unlocked local Hardhat accounts. It covers wallet rejection/approval, campaign creation, multiple backers, evidence, voting, full payout, a separate partial-refund campaign, account switches, and page reload.
+- **Development time control:** available only with Vite development mode, configured chain 31337, and an explicit loopback HTTP `VITE_RPC_URL`. Focused utility tests cover disabled configurations; browser E2E advances time through the UI, confirms Hardhat RPC methods bypass the wallet provider, checks that voting remains unfinalized until the separate transaction, and verifies the already-expired deadline path. Contract tests confirm an advanced deadline still requires normal quorum and strict-majority rules.
 - **Manual MetaMask:** not performed in this environment. Follow the checklist below with the actual MetaMask extension and only local throwaway accounts.
 
 ## Local results recorded in this work session
@@ -35,9 +36,9 @@ After the code changes described in [m3-feedback-resolution.md](m3-feedback-reso
 
 - `npm run lint`: passed.
 - `npm run check`: passed.
-- `npm test`: 19 contract tests passed.
-- `npm run test:frontend`: 8 frontend logic tests passed.
-- `npm run test:browser`: full Chromium/local-chain UI lifecycle passed, including wallet rejection, pending/approved transaction, full three-milestone success, page reload, and the partial-refund campaign.
+- `npm test`: 20 contract tests passed, including approval, tie rejection, and insufficient-quorum outcomes after setting a block timestamp beyond the vote deadline.
+- `npm run test:frontend`: 10 frontend logic tests passed, including development/chain/loopback RPC gates and no-backward-time behavior.
+- `npm run test:browser`: full Chromium/local-chain UI lifecycle passed, including direct-RPC time advancement, the already-passed deadline path, separate finalization, wallet rejection, pending/approved transaction, full three-milestone success, page reload, and the partial-refund campaign.
 - `npm run test:integration`: one local-EVM smoke test passed.
 - `npm run test:backend`: in-memory persistence test passed locally; the PostgreSQL test was not available locally because Docker/PostgreSQL and `TEST_DATABASE_URL` were absent. It fails rather than silently skipping without the URL. In [GitHub Actions run 6](https://github.com/haostony/FUNDX/actions/runs/41551576701), the database connection check and real-PostgreSQL regression both passed.
 - `npm run build`: passed.

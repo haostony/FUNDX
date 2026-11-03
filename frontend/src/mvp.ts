@@ -5,8 +5,11 @@ import {
   connectedWalletAccount,
   filterCampaigns,
   indexIsCurrent,
+  localTimeControlsAllowed,
+  localTimeControlsConfigured,
   proportionalRefund,
   sessionFromChainChange,
+  timestampAfterDeadline,
   walletErrorMessage,
   type CampaignFilter,
 } from "./campaign-utils";
@@ -72,7 +75,10 @@ type Deployment = { chainId: string; factoryAddress: string; networkName: string
 type Tx = { wait: () => Promise<unknown> };
 
 const CHAIN_ID = BigInt(import.meta.env.VITE_CHAIN_ID || "31337");
-const RPC_URL = import.meta.env.VITE_RPC_URL || (CHAIN_ID === 31337n ? "http://127.0.0.1:8545" : "");
+const EXPLICIT_RPC_URL = import.meta.env.VITE_RPC_URL?.trim() ?? "";
+const RPC_URL = EXPLICIT_RPC_URL || (CHAIN_ID === 31337n ? "http://127.0.0.1:8545" : "");
+const LOCAL_TIME_CONTROL_CONFIGURED = import.meta.env.DEV
+  && localTimeControlsConfigured(import.meta.env.DEV, CHAIN_ID, EXPLICIT_RPC_URL);
 const provider = new JsonRpcProvider(RPC_URL);
 const app = document.querySelector<HTMLDivElement>("#app");
 if (!app) throw new Error("Application root was not found");
@@ -94,6 +100,8 @@ let refreshTimer = 0;
 let walletEventsAttached = false;
 let refreshSequence = 0;
 let chainTimestamp = 0;
+let localTimeControlAvailable = false;
+let localTimeControlError = "";
 
 const stateLabels = ["Funding", "Active", "Refundable", "Completed"];
 const milestoneLabels = ["Awaiting submission", "Voting open", "Approved", "Rejected"];
@@ -124,6 +132,32 @@ function showStatus(state: "pending" | "confirmed" | "failed" | "rejected", mess
   node.textContent = message;
   node.dataset.state = state;
   node.hidden = false;
+}
+
+function localTimeControlConfigured(): boolean {
+  return LOCAL_TIME_CONTROL_CONFIGURED;
+}
+
+async function localDevelopmentRpc(method: string, params: unknown[] = []): Promise<unknown> {
+  if (!localTimeControlConfigured()) {
+    throw new Error("Time controls require development mode, chain 31337, and an explicitly configured loopback VITE_RPC_URL.");
+  }
+  const response = await fetch(EXPLICIT_RPC_URL, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+  });
+  if (!response.ok) throw new Error(`Local Hardhat RPC ${method} failed with HTTP ${response.status}.`);
+  const body = await response.json() as { result?: unknown; error?: { code?: number; message?: string } };
+  if (body.error) {
+    throw new Error(`Local Hardhat RPC ${method} failed (${body.error.code ?? "RPC error"}): ${body.error.message ?? "No error message returned."}`);
+  }
+  if (!("result" in body)) throw new Error(`Local Hardhat RPC ${method} returned no result.`);
+  return body.result;
+}
+
+function formatChainTime(timestamp: number | bigint): string {
+  return new Date(Number(timestamp) * 1000).toLocaleString();
 }
 
 function errorText(error: unknown): string {
@@ -169,13 +203,30 @@ async function loadDeployment(): Promise<void> {
   if (BigInt(deployment.chainId) !== CHAIN_ID) throw new Error(`Deployment config does not match configured chain ${CHAIN_ID}.`);
 }
 
-async function refreshCampaigns(): Promise<boolean> {
+async function refreshCampaigns(forceLatest = false): Promise<boolean> {
   const sequence = ++refreshSequence;
   try {
     if (!deployment || !factoryAbi || !campaignAbi) await loadDeployment();
     const network = await provider.getNetwork();
     if (network.chainId !== CHAIN_ID) throw new Error(`RPC is not connected to configured chain ${CHAIN_ID}.`);
-    const blockTag = await provider.getBlockNumber();
+    localTimeControlAvailable = false;
+    localTimeControlError = "";
+    if (LOCAL_TIME_CONTROL_CONFIGURED) {
+      try {
+        const rpcChainId = BigInt(String(await localDevelopmentRpc("eth_chainId")));
+        if (!localTimeControlsAllowed(import.meta.env.DEV, CHAIN_ID, rpcChainId, EXPLICIT_RPC_URL)
+          || network.chainId !== 31337n) {
+          throw new Error("The configured local RPC is not connected to Hardhat chain 31337.");
+        }
+        localTimeControlAvailable = true;
+      } catch (error) {
+        localTimeControlError = errorText(error);
+      }
+    }
+    const blockTag = forceLatest
+      ? Number(BigInt(String(await provider.send("eth_blockNumber", []))))
+      : await provider.getBlockNumber();
+    if (!Number.isSafeInteger(blockTag)) throw new Error("The current RPC block number is invalid.");
     chainSnapshotBlock = blockTag;
     const snapshotBlock = await provider.getBlock(blockTag);
     if (!snapshotBlock) throw new Error("Unable to load the latest local block.");
@@ -287,7 +338,10 @@ function renderMilestone(milestone: Milestone, index: number, campaign: Campaign
   } else if (active && milestone.status === 0 && milestoneActions.includes("enable-refunds")) {
     actions = `<button class="secondary-button" data-action="expire" data-address="${campaign.address}" type="button">Enable refunds (milestone expired)</button>`;
   } else if (voting) {
-    actions = `<div class="vote-actions"><span>${canVote ? `Eligible · voting power ${eth(campaign.contribution)}` : campaign.hasVoted ? `Vote recorded · voting power ${eth(campaign.contribution)}` : creator ? "Creator cannot vote" : "Eligible backers only"}</span><button class="secondary-button" data-action="yes" data-address="${campaign.address}" type="button" ${canVote ? "" : "disabled"}>Approve</button><button class="secondary-button" data-action="no" data-address="${campaign.address}" type="button" ${canVote ? "" : "disabled"}>Reject</button><button class="secondary-button" data-action="finalize" data-address="${campaign.address}" type="button" ${now >= Number(milestone.votingEndsAt) ? "" : "disabled"}>Finalize</button><small>Closes ${escapeHtml(deadline)} · Yes ${eth(milestone.yesWeight)} · No ${eth(milestone.noWeight)} · Turnout ${eth(votesCast)} / ${eth(campaign.snapshot)} (quorum ≥ 50%; approval requires yes > 50% of votes cast; ties fail)</small></div>`;
+    const devTimeControl = LOCAL_TIME_CONTROL_CONFIGURED
+      ? `<section class="dev-time-panel" aria-label="Local development time control"><strong>Local development time control</strong><div><span>Current blockchain time</span><time>${escapeHtml(formatChainTime(chainTimestamp))}</time></div><div><span>Selected milestone voting deadline</span><time>${escapeHtml(formatChainTime(milestone.votingEndsAt))}</time></div><p>${localTimeControlError ? `Unavailable: ${escapeHtml(localTimeControlError)}` : "Advances the entire local blockchain; it cannot be reversed without resetting the chain."} Finalization remains a separate transaction and normal quorum and approval rules still apply.</p><button class="secondary-button" data-action="advance-time" data-address="${campaign.address}" data-milestone="${index}" type="button" ${localTimeControlAvailable ? "" : "disabled"}>Advance past voting deadline</button></section>`
+      : "";
+    actions = `<div class="vote-actions"><span>${canVote ? `Eligible · voting power ${eth(campaign.contribution)}` : campaign.hasVoted ? `Vote recorded · voting power ${eth(campaign.contribution)}` : creator ? "Creator cannot vote" : "Eligible backers only"}</span><button class="secondary-button" data-action="yes" data-address="${campaign.address}" type="button" ${canVote ? "" : "disabled"}>Approve</button><button class="secondary-button" data-action="no" data-address="${campaign.address}" type="button" ${canVote ? "" : "disabled"}>Reject</button><button class="secondary-button" data-action="finalize" data-address="${campaign.address}" type="button" ${now >= Number(milestone.votingEndsAt) ? "" : "disabled"}>Finalize</button><small>Closes ${escapeHtml(deadline)} · Yes ${eth(milestone.yesWeight)} · No ${eth(milestone.noWeight)} · Turnout ${eth(votesCast)} / ${eth(campaign.snapshot)} (quorum ≥ 50%; approval requires yes > 50% of votes cast; ties fail)</small></div>${devTimeControl}`;
   }
   const outcome = milestone.status === 2
     ? `<p class="dialog-note">Approved: ${eth(milestone.yesWeight)} yes, ${eth(milestone.noWeight)} no; turnout ${eth(votesCast)} / ${eth(campaign.snapshot)} met quorum, and yes votes exceeded half of votes cast.</p>`
@@ -495,6 +549,55 @@ async function send(label: string, action: () => Promise<Tx>): Promise<void> {
   }
 }
 
+async function advancePastVotingDeadline(campaignAddress: string, milestoneIndex: number): Promise<void> {
+  if (!localTimeControlConfigured()) {
+    throw new Error("Time controls are disabled outside Vite development mode on an explicitly configured loopback Hardhat RPC.");
+  }
+  const [network, rpcChainId] = await Promise.all([
+    provider.getNetwork(),
+    localDevelopmentRpc("eth_chainId"),
+  ]);
+  if (network.chainId !== 31337n
+    || !localTimeControlsAllowed(import.meta.env.DEV, CHAIN_ID, BigInt(String(rpcChainId)), EXPLICIT_RPC_URL)) {
+    localTimeControlAvailable = false;
+    throw new Error("Time controls are available only when the configured RPC is actually connected to chain 31337.");
+  }
+  if (!campaignAbi) throw new Error("Campaign contract ABI is unavailable.");
+
+  const campaignContract = new Contract(campaignAddress, campaignAbi, provider);
+  const [campaignState, milestone] = await Promise.all([
+    campaignContract.getFunction("state").staticCall() as Promise<bigint>,
+    campaignContract.getFunction("getMilestone").staticCall(milestoneIndex) as Promise<Record<string, unknown>>,
+  ]);
+  if (campaignState !== 1n || Number(milestone.status) !== 1) {
+    throw new Error("The selected campaign milestone is no longer in Voting state. Refresh and select an active vote.");
+  }
+  const deadline = BigInt(String(milestone.votingEndsAt));
+  const latestBlock = await localDevelopmentRpc("eth_getBlockByNumber", ["latest", false]) as { timestamp?: unknown } | null;
+  if (!latestBlock || typeof latestBlock.timestamp !== "string") {
+    throw new Error("Local Hardhat RPC did not return the latest block timestamp.");
+  }
+  const currentTimestamp = BigInt(latestBlock.timestamp);
+  const targetTimestamp = timestampAfterDeadline(currentTimestamp, deadline);
+  if (targetTimestamp === undefined) {
+    if (!await refreshCampaigns(true)) {
+      throw new Error("The deadline has passed, but campaign state could not be refreshed. Use Refresh chain state.");
+    }
+    showStatus("confirmed", `Voting deadline already passed at ${formatChainTime(deadline)}. No time was moved; use the separate Finalize transaction. Normal quorum and approval rules still apply.`);
+    return;
+  }
+  if (targetTimestamp > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new Error("The voting deadline is outside the safe timestamp range supported by the local RPC control.");
+  }
+
+  await localDevelopmentRpc("evm_setNextBlockTimestamp", [Number(targetTimestamp)]);
+  await localDevelopmentRpc("evm_mine");
+  if (!await refreshCampaigns(true)) {
+    throw new Error("Local time advanced, but campaign state could not be refreshed. Use Refresh chain state.");
+  }
+  showStatus("confirmed", `Local blockchain time advanced past the selected voting deadline to ${formatChainTime(targetTimestamp)}. No vote was cast or finalized; use the separate Finalize transaction. Normal quorum and approval rules still apply.`);
+}
+
 function bindEvents(): void {
   const dialog = document.querySelector<HTMLDialogElement>("#campaign-dialog");
   const form = document.querySelector<HTMLFormElement>("#campaign-form");
@@ -563,7 +666,15 @@ function bindEvents(): void {
     const campaign = campaigns.find((item) => item.address.toLowerCase() === target.dataset.address!.toLowerCase());
     if (!campaign) return;
     const action = target.dataset.action;
-    if (action === "contribute") {
+    if (LOCAL_TIME_CONTROL_CONFIGURED && action === "advance-time") {
+      const milestoneIndex = Number(target.dataset.milestone);
+      if (!Number.isSafeInteger(milestoneIndex) || milestoneIndex < 0) {
+        showStatus("failed", "The selected milestone index is invalid; refresh the campaign.");
+        return;
+      }
+      void advancePastVotingDeadline(campaign.address, milestoneIndex)
+        .catch((error: unknown) => showStatus("failed", `Advance local time: ${errorText(error)}`));
+    } else if (action === "contribute") {
       const input = card?.querySelector<HTMLInputElement>("[data-contribution]");
       let amount: bigint;
       try { amount = parseEther(input?.value ?? ""); }
