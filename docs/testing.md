@@ -39,14 +39,14 @@ After the code changes described in [m3-feedback-resolution.md](m3-feedback-reso
 - `npm run test:frontend`: 8 frontend logic tests passed.
 - `npm run test:browser`: full Chromium/local-chain UI lifecycle passed, including wallet rejection, pending/approved transaction, full three-milestone success, page reload, and the partial-refund campaign.
 - `npm run test:integration`: one local-EVM smoke test passed.
-- `npm run test:backend`: in-memory persistence test passed; the PostgreSQL test was not run locally because Docker/PostgreSQL and `TEST_DATABASE_URL` were unavailable. It now fails rather than silently skipping if `TEST_DATABASE_URL` is missing. The hosted CI PostgreSQL run will be recorded after the pull request check completes.
+- `npm run test:backend`: in-memory persistence test passed locally; the PostgreSQL test was not available locally because Docker/PostgreSQL and `TEST_DATABASE_URL` were absent. It fails rather than silently skipping without the URL. In [GitHub Actions run 6](https://github.com/haostony/FUNDX/actions/runs/41551576701), the database connection check and real-PostgreSQL regression both passed.
 - `npm run build`: passed.
 
-These are session results, not the team's independent verification and not a remote GitHub Actions run. `npm ci` reported 72 dependency advisories (19 low, 31 moderate, 21 high, 1 critical) in the dependency tree. The contracts are not audited.
+These are implementation-session results, supplemented by the hosted run below; they are not the team's independent verification. `npm ci` reported 72 dependency advisories (19 low, 31 moderate, 21 high, 1 critical) in the dependency tree. The contracts are not audited.
 
 ## CI
 
-`.github/workflows/ci.yml` runs locked dependency install, lint, type/compile, contract tests, frontend logic tests, Chromium browser tests, backend tests with its PostgreSQL service, local-EVM smoke, and production build. The browser run writes a screenshot/trace into ignored `test-results/`; CI uploads diagnostics when the job fails. Before backend tests, CI checks both that `TEST_DATABASE_URL` is configured and that PostgreSQL accepts a query. The PostgreSQL test itself fails if that variable is missing. Remote Actions results must be inspected on the pull request before reporting CI passed; a repository administrator must verify branch protection and required checks.
+The [PR #1 GitHub Actions run](https://github.com/haostony/FUNDX/actions/runs/41551576701) completed successfully on commit `c358be6`. It passed locked dependency installation, lint, type/compile, contract tests, frontend logic tests, Chromium browser E2E, the explicit PostgreSQL connectivity check, the non-skippable PostgreSQL integration test, local-EVM smoke, and production build. Thus the real-PostgreSQL synchronization test passed on the hosted PostgreSQL service; it did not run against a local database. The browser run writes a screenshot/trace into ignored `test-results/`; CI uploads diagnostics on failure. The repository administrator still needs to verify branch protection and required checks.
 
 ## Required team checklist
 

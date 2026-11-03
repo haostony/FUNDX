@@ -169,12 +169,19 @@ Local implementation verification in this work session:
 - `npm test`: 19 contract tests passed.
 - `npm run test:integration`: one in-process Hardhat lifecycle test passed.
 - `npm run test:frontend`: eight frontend logic tests passed.
-- `npm run test:backend`: local PostgreSQL integration is not available because Docker/PostgreSQL and `TEST_DATABASE_URL` are absent. The test now fails rather than skips when the URL is missing; a real-database CI result is pending.
+- `npm run test:backend`: the in-memory store test passed. The PostgreSQL test cannot pass locally because Docker/PostgreSQL and `TEST_DATABASE_URL` are unavailable; it now fails explicitly instead of skipping when the URL is absent.
 - `npm run test:browser`: full Chromium UI-to-isolated-local-chain flow passed (campaign creation, multi-backer contributions, evidence, voting, full payout scenario, partial refund scenario, wallet rejection/pending/approval, and reload). It injects a simulated EIP-1193 provider that proxies unlocked Hardhat accounts; it does not use or automate MetaMask.
 - `npm run build`: passed.
-- GitHub Actions has not yet completed for this branch. CI runs browser E2E and checks PostgreSQL connectivity before the mandatory integration test; the test fails if `TEST_DATABASE_URL` is absent. Browser screenshot/trace files are uploaded on job failure. Update this report from the actual PR Actions results before submission.
 
-These are implementation-session results, not the team's independent verification or a security audit. Team members must personally execute the scenarios in [testing.md](testing.md).
+Remote verification:
+
+- [GitHub Actions run 6](https://github.com/haostony/FUNDX/actions/runs/41551576701) for [PR #1](https://github.com/haostony/FUNDX/pull/1) completed successfully against commit `c358be6`.
+- Chromium browser E2E passed on GitHub Actions.
+- CI initialized its PostgreSQL service, passed the explicit database connectivity query, and passed `npm run test:backend`. Because the integration test fails if `TEST_DATABASE_URL` is missing, this verifies the test ran against the real PostgreSQL service rather than being skipped.
+- The full CI job passed lint, typecheck/compile, contract tests, frontend tests, browser E2E, PostgreSQL integration, local-chain smoke, and production build.
+- The pull request remains open and unmerged. Branch protection and required-check settings were not independently inspected.
+
+These are implementation-session and hosted-CI results, not the team's independent verification or a security audit. Team members must personally execute the MetaMask scenarios in [testing.md](testing.md).
 
 ## Tradeoffs and remaining risks
 
@@ -182,7 +189,7 @@ These are implementation-session results, not the team's independent verificatio
 |---|---|---|
 | Solidity escrow is not audited | Contract defects could put funds at risk on any public chain | Keep demo local; obtain independent review before real deployment |
 | Simulated EIP-1193 browser test | Does not prove MetaMask extension behavior or human confirmation UX | Complete the manual MetaMask checklist in [testing.md](testing.md) using only Hardhat Local |
-| PostgreSQL integration was not run locally in this environment | Transaction rollback/reorg behavior awaits execution evidence against a real DB | Inspect the required GitHub Actions PostgreSQL service run; CI checks connectivity and executes the non-skippable test |
+| Local PostgreSQL was unavailable in this environment | The integration could not run locally; hosted CI is the available real-database evidence | GitHub Actions run 6 initialized PostgreSQL, passed the connection check, and passed the non-skippable PostgreSQL regression |
 | Indexer follows latest head without confirmation depth | Search/activity may reorganize on networks with reorgs | UI marks lagging index and uses direct chain state; add finality policy before production |
 | npm reports 72 dependency advisories (19 low, 31 moderate, 21 high, 1 critical) on clean install | Existing dependency tree may include known vulnerable transitive packages | Review and remediate dependencies before any non-local deployment; no automatic breaking upgrade was applied |
 | Reorganization handling full-rescans from deployment | Recovery is simple but may be slow on large networks | Acceptable for course-scale local demo; incremental ancestor rewind is future scaling work |
