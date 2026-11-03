@@ -124,15 +124,6 @@ h2 { margin-bottom: 0; font: 500 26px/1.2 "Playfair Display", Georgia, serif; }
 .vote-actions > span { flex: 1 1 160px; color: #666b62; font-size: 10px; }
 .vote-actions .secondary-button { min-height: 33px; padding: 0 10px; }
 .vote-actions small { flex: 1 1 100%; color: #858980; font-size: 9px; }
-.dev-time-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; width: 100%; margin-top: 8px; padding: 12px; background: #f3f0e8; border: 1px solid #e4dccb; border-radius: 5px; }
-.dev-time-panel > strong, .dev-time-panel > p, .dev-time-panel > button { grid-column: 1 / -1; }
-.dev-time-panel > strong { color: #6d5734; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; }
-.dev-time-panel > div { display: grid; gap: 4px; min-width: 0; }
-.dev-time-panel > div span { color: #777b73; font-size: 9px; }
-.dev-time-panel time { color: #33372f; font: 10px var(--mono); overflow-wrap: anywhere; }
-.dev-time-panel > p { margin: 0; color: #77705f; font-size: 9px; line-height: 1.5; }
-.dev-time-panel > button { justify-self: start; }
-.dev-time-panel > button:disabled { cursor: not-allowed; opacity: .55; }
 .secondary-button:disabled { cursor: not-allowed; opacity: .45; }
 .muted-copy { color: #858980; font-size: 10px; }
 .index-status { margin: -4px 0 12px; color: #777b70; font-size: 10px; line-height: 1.5; }

@@ -22,13 +22,6 @@ async function fundToGoal(campaign, backerA, backerB, amountA = 400n, amountB = 
   await campaign.connect(backerB).contribute({ value: amountB });
 }
 
-async function advancePastVotingDeadline(campaign) {
-  const milestoneIndex = await campaign.currentMilestoneIndex();
-  const milestone = await campaign.getMilestone(milestoneIndex);
-  await network.provider.send("evm_setNextBlockTimestamp", [Number(milestone.votingEndsAt + 1n)]);
-  await network.provider.send("evm_mine");
-}
-
 async function submitVoteAndFinalize(campaign, creator, voters, supports = true) {
   const evidence = `ipfs://milestone-${await campaign.currentMilestoneIndex()}`;
   const evidenceHash = ethers.keccak256(ethers.toUtf8Bytes(evidence));
@@ -36,7 +29,8 @@ async function submitVoteAndFinalize(campaign, creator, voters, supports = true)
   for (const [voter, support] of voters) {
     await campaign.connect(voter).vote(support ?? supports);
   }
-  await advancePastVotingDeadline(campaign);
+  await network.provider.send("evm_increaseTime", [VOTING_DURATION + 1]);
+  await network.provider.send("evm_mine");
   await campaign.finalizeMilestone();
 }
 
@@ -239,59 +233,6 @@ describe("CampaignFactory and Campaign", function () {
       .to.emit(campaign, "MilestoneFinalized")
       .withArgs(0n, false, true, 500n, 500n);
     expect(await campaign.state()).to.equal(2n);
-  });
-
-  it("uses normal quorum and majority rules after local time advances beyond voting", async function () {
-    const approved = await deployCampaign();
-    await fundToGoal(approved.campaign, approved.backerA, approved.backerB, 500n, 500n);
-    const approvedEvidence = "https://example.test/advanced-time-approved";
-    await approved.campaign.connect(approved.creator).submitMilestone(
-      approvedEvidence,
-      ethers.keccak256(ethers.toUtf8Bytes(approvedEvidence)),
-    );
-    await approved.campaign.connect(approved.backerA).vote(true);
-    await advancePastVotingDeadline(approved.campaign);
-
-    expect(await approved.campaign.state()).to.equal(1n);
-    expect((await approved.campaign.getMilestone(0)).status).to.equal(1n);
-    expect(await approved.campaign.releasedTotal()).to.equal(0n);
-    await expect(approved.campaign.finalizeMilestone())
-      .to.emit(approved.campaign, "MilestoneFinalized")
-      .withArgs(0n, true, true, 500n, 0n);
-    expect(await approved.campaign.releasedTotal()).to.equal(300n);
-
-    const rejected = await deployCampaign();
-    await fundToGoal(rejected.campaign, rejected.backerA, rejected.backerB, 500n, 500n);
-    const rejectedEvidence = "https://example.test/advanced-time-rejected";
-    await rejected.campaign.connect(rejected.creator).submitMilestone(
-      rejectedEvidence,
-      ethers.keccak256(ethers.toUtf8Bytes(rejectedEvidence)),
-    );
-    await rejected.campaign.connect(rejected.backerA).vote(true);
-    await rejected.campaign.connect(rejected.backerB).vote(false);
-    await advancePastVotingDeadline(rejected.campaign);
-    expect(await rejected.campaign.state()).to.equal(1n);
-    expect((await rejected.campaign.getMilestone(0)).status).to.equal(1n);
-    await expect(rejected.campaign.finalizeMilestone())
-      .to.emit(rejected.campaign, "MilestoneFinalized")
-      .withArgs(0n, false, true, 500n, 500n);
-    expect(await rejected.campaign.state()).to.equal(2n);
-    expect(await rejected.campaign.releasedTotal()).to.equal(0n);
-
-    const insufficientQuorum = await deployCampaign();
-    await fundToGoal(insufficientQuorum.campaign, insufficientQuorum.backerA, insufficientQuorum.backerB);
-    const insufficientEvidence = "https://example.test/advanced-time-insufficient-quorum";
-    await insufficientQuorum.campaign.connect(insufficientQuorum.creator).submitMilestone(
-      insufficientEvidence,
-      ethers.keccak256(ethers.toUtf8Bytes(insufficientEvidence)),
-    );
-    await insufficientQuorum.campaign.connect(insufficientQuorum.backerA).vote(true);
-    await advancePastVotingDeadline(insufficientQuorum.campaign);
-    await expect(insufficientQuorum.campaign.finalizeMilestone())
-      .to.emit(insufficientQuorum.campaign, "MilestoneFinalized")
-      .withArgs(0n, false, false, 400n, 0n);
-    expect(await insufficientQuorum.campaign.state()).to.equal(2n);
-    expect(await insufficientQuorum.campaign.refundPoolSnapshot()).to.equal(1000n);
   });
 
   it("rejects failed-funding finalization before the deadline and expires an unsubmitted milestone", async function () {

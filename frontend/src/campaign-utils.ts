@@ -51,42 +51,6 @@ export function indexIsCurrent(
     && indexedHash.toLowerCase() === canonicalHash.toLowerCase();
 }
 
-export function isLoopbackRpcUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:"
-      && !url.username
-      && !url.password
-      && !url.search
-      && !url.hash
-      && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-  } catch {
-    return false;
-  }
-}
-
-export function localTimeControlsConfigured(
-  isDevelopment: boolean,
-  chainId: bigint,
-  explicitRpcUrl: string,
-): boolean {
-  return isDevelopment && chainId === 31337n && isLoopbackRpcUrl(explicitRpcUrl);
-}
-
-export function localTimeControlsAllowed(
-  isDevelopment: boolean,
-  configuredChainId: bigint,
-  actualChainId: bigint,
-  explicitRpcUrl: string,
-): boolean {
-  return localTimeControlsConfigured(isDevelopment, configuredChainId, explicitRpcUrl)
-    && actualChainId === 31337n;
-}
-
-export function timestampAfterDeadline(currentTimestamp: bigint, deadline: bigint): bigint | undefined {
-  return currentTimestamp >= deadline ? undefined : deadline + 1n;
-}
-
 export type CampaignActionContext = {
   state: number;
   isCreator: boolean;

@@ -89,7 +89,7 @@ async function contribute(page, title, address, amount) {
   await page.locator("#transaction-status").filter({ hasText: "Contribute: confirmed" }).waitFor({ timeout: 30_000 });
 }
 
-async function approveMilestone(page, title, evidence, chainUrl, milestoneIndex, { useUiTimeControl = false } = {}) {
+async function approveMilestone(page, title, evidence, chainUrl, milestoneIndex) {
   await switchAccount(page, accounts[0]);
   const card = page.locator(".chain-card").filter({ hasText: title });
   const milestone = card.locator(".milestone-item.is-active");
@@ -107,28 +107,9 @@ async function approveMilestone(page, title, evidence, chainUrl, milestoneIndex,
     await page.locator("#transaction-status").filter({ hasText: "Cast vote: confirmed" }).waitFor({ timeout: 30_000 });
   }
 
-  if (useUiTimeControl) {
-    const timePanel = milestone.locator(".dev-time-panel");
-    const displayedTimes = await timePanel.locator("time").allTextContents();
-    assert.equal(displayedTimes.length, 2);
-    assert.ok(displayedTimes.every((value) => value.trim().length > 0));
-    assert.match(await timePanel.textContent(), /Current blockchain time/);
-    assert.match(await timePanel.textContent(), /Selected milestone voting deadline/);
-    assert.ok((await milestone.locator(".vote-actions small").textContent()).includes(`Closes ${displayedTimes[1]}`));
-    const advanceButton = milestone.getByRole("button", { name: "Advance past voting deadline" });
-    await advanceButton.waitFor();
-    await advanceButton.click();
-    await page.locator("#transaction-status").filter({ hasText: "No vote was cast or finalized" }).waitFor({ timeout: 10_000 });
-    await milestone.locator(".state-pill").filter({ hasText: "Voting open" }).waitFor();
-    assert.equal(await milestone.getByRole("button", { name: "Finalize" }).isEnabled(), true);
-    await advanceButton.click();
-    await page.locator("#transaction-status").filter({ hasText: "Voting deadline already passed" }).waitFor({ timeout: 10_000 });
-    await milestone.locator(".state-pill").filter({ hasText: "Voting open" }).waitFor();
-  } else {
-    await rpc(chainUrl, "evm_increaseTime", [72 * 60 * 60 + 1]);
-    await rpc(chainUrl, "evm_mine");
-    await page.getByRole("button", { name: "Refresh" }).click();
-  }
+  await rpc(chainUrl, "evm_increaseTime", [72 * 60 * 60 + 1]);
+  await rpc(chainUrl, "evm_mine");
+  await page.getByRole("button", { name: "Refresh" }).click();
   const active = card.locator(".milestone-item.is-active");
   await active.getByRole("button", { name: "Finalize" }).click();
   await page.locator("#transaction-status").filter({ hasText: "Finalize vote: confirmed" }).waitFor({ timeout: 30_000 });
@@ -196,9 +177,6 @@ test("browser E2E with an injected test wallet creates, funds, votes, releases, 
     const listeners = new Map();
     window.ethereum = {
       request: async ({ method, params = [] }) => {
-        if (method === "evm_setNextBlockTimestamp" || method === "evm_mine") {
-          throw new Error("Hardhat time-control methods must use the configured local RPC directly.");
-        }
         if (method === "eth_chainId") return "0x7a69";
         if (method === "eth_accounts" || method === "eth_requestAccounts") return [selectedAccount];
         if (method === "wallet_switchEthereumChain" || method === "wallet_addEthereumChain") return null;
@@ -263,7 +241,7 @@ test("browser E2E with an injected test wallet creates, funds, votes, releases, 
   await contribute(page, successTitle, accounts[2], "0.6");
 
   for (let index = 1; index <= 3; index += 1) {
-    await approveMilestone(page, successTitle, `https://example.test/success-${index}`, chainUrl, index - 1, { useUiTimeControl: index === 1 });
+    await approveMilestone(page, successTitle, `https://example.test/success-${index}`, chainUrl, index - 1);
     await switchAccount(page, accounts[0]);
     const card = page.locator(".chain-card").filter({ hasText: successTitle });
     await card.getByRole("button", { name: /^Withdraw / }).click();

@@ -166,13 +166,12 @@ Local implementation verification in this work session:
 
 - `npm run lint`: passed.
 - `npm run check`: passed.
-- `npm test`: 20 contract tests passed, including approval, tie rejection, and insufficient-quorum outcomes after setting a block timestamp beyond the vote deadline.
+- `npm test`: 19 contract tests passed.
 - `npm run test:integration`: one in-process Hardhat lifecycle test passed.
-- `npm run test:frontend`: 10 frontend logic tests passed, including development/chain/loopback RPC gates and no-backward-time behavior.
+- `npm run test:frontend`: eight frontend logic tests passed.
 - `npm run test:backend`: the in-memory store test passed. The PostgreSQL test cannot pass locally because Docker/PostgreSQL and `TEST_DATABASE_URL` are unavailable; it now fails explicitly instead of skipping when the URL is absent.
-- `npm run test:browser`: full Chromium UI-to-isolated-local-chain flow passed, including direct-RPC time advancement, already-passed deadline handling, separate finalization, campaign creation, voting, payouts/refunds, and reload. It injects a simulated EIP-1193 provider, not MetaMask.
+- `npm run test:browser`: full Chromium UI-to-isolated-local-chain flow passed (campaign creation, multi-backer contributions, evidence, voting, full payout scenario, partial refund scenario, wallet rejection/pending/approval, and reload). It injects a simulated EIP-1193 provider that proxies unlocked Hardhat accounts; it does not use or automate MetaMask.
 - `npm run build`: passed.
-- The production bundle was checked to confirm both the development panel labels and `evm_setNextBlockTimestamp` are absent.
 
 Remote verification:
 
@@ -190,7 +189,6 @@ These are implementation-session and hosted-CI results, not the team's independe
 |---|---|---|
 | Solidity escrow is not audited | Contract defects could put funds at risk on any public chain | Keep demo local; obtain independent review before real deployment |
 | Simulated EIP-1193 browser test | Does not prove MetaMask extension behavior or human confirmation UX | Complete the manual MetaMask checklist in [testing.md](testing.md) using only Hardhat Local |
-| Local development time control advances a shared chain clock | Every campaign on the local node observes the advanced time; the change cannot be undone in place | Use only the explicitly configured loopback Hardhat endpoint; restart and redeploy Hardhat to reset |
 | Local PostgreSQL was unavailable in this environment | The integration could not run locally; hosted CI is the available real-database evidence | GitHub Actions run 6 initialized PostgreSQL, passed the connection check, and passed the non-skippable PostgreSQL regression |
 | Indexer follows latest head without confirmation depth | Search/activity may reorganize on networks with reorgs | UI marks lagging index and uses direct chain state; add finality policy before production |
 | npm reports 72 dependency advisories (19 low, 31 moderate, 21 high, 1 critical) on clean install | Existing dependency tree may include known vulnerable transitive packages | Review and remediate dependencies before any non-local deployment; no automatic breaking upgrade was applied |

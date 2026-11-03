@@ -6,12 +6,8 @@ import {
   connectedWalletAccount,
   filterCampaigns,
   indexIsCurrent,
-  isLoopbackRpcUrl,
-  localTimeControlsAllowed,
-  localTimeControlsConfigured,
   proportionalRefund,
   sessionFromChainChange,
-  timestampAfterDeadline,
   walletErrorMessage,
 } from "../src/campaign-utils.ts";
 
@@ -48,28 +44,6 @@ test("campaign index is current only for the configured chain and a caught-up cu
   assert.equal(indexIsCurrent(1, 31337, 100, 100, hash, hash), false);
   assert.equal(indexIsCurrent(31337, 31337, 100, 100, hash, `0x${"b".repeat(64)}`), false);
   assert.equal(indexIsCurrent(31337, 31337, Number.NaN, 100, hash, hash), false);
-});
-
-test("local time controls require development mode, Hardhat chain, and an explicit loopback HTTP RPC", () => {
-  assert.equal(isLoopbackRpcUrl("http://127.0.0.1:8545"), true);
-  assert.equal(isLoopbackRpcUrl("http://localhost:8545"), true);
-  assert.equal(isLoopbackRpcUrl("https://127.0.0.1:8545"), false);
-  assert.equal(isLoopbackRpcUrl("http://127.0.0.1.evil.example:8545"), false);
-  assert.equal(isLoopbackRpcUrl("http://example.test:8545"), false);
-  assert.equal(isLoopbackRpcUrl(""), false);
-  assert.equal(localTimeControlsConfigured(true, 31337n, "http://127.0.0.1:8545"), true);
-  assert.equal(localTimeControlsConfigured(false, 31337n, "http://127.0.0.1:8545"), false);
-  assert.equal(localTimeControlsConfigured(true, 1n, "http://127.0.0.1:8545"), false);
-  assert.equal(localTimeControlsConfigured(true, 31337n, ""), false);
-  assert.equal(localTimeControlsConfigured(true, 31337n, "https://rpc.example.test"), false);
-  assert.equal(localTimeControlsAllowed(true, 31337n, 31337n, "http://127.0.0.1:8545"), true);
-  assert.equal(localTimeControlsAllowed(true, 31337n, 1n, "http://127.0.0.1:8545"), false);
-});
-
-test("time advancement targets just after a deadline and never moves time backward", () => {
-  assert.equal(timestampAfterDeadline(99n, 100n), 101n);
-  assert.equal(timestampAfterDeadline(100n, 100n), undefined);
-  assert.equal(timestampAfterDeadline(101n, 100n), undefined);
 });
 
 test("wallet action availability follows role, deadlines, and campaign state", () => {
