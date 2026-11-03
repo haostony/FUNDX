@@ -28,7 +28,7 @@ The Milestone 2 file-ownership table is not the official roster and does not ver
 | Contributions and escrow | Implemented locally | Backers contribute native ETH until the exact goal; contract state and balance are authoritative. |
 | Milestone plan | Implemented locally | 1-8 ordered milestones with fixed basis-point allocations totaling 100%. Current UI creates three milestones. |
 | Evidence submission | Implemented locally | Creator submits an immutable HTTPS evidence URI and hash before voting opens. Content is not uploaded or independently verified. |
-| Backer votes | Implemented locally | Contribution-weighted snapshot, one vote per eligible backer, 72-hour window, quorum and strict majority checked on-chain. |
+| Backer votes | Implemented locally | Contribution-weighted snapshot, one vote per eligible backer, auto-finalization on full participation or a 72-hour deadline, quorum and strict majority checked on-chain. |
 | Payout | Implemented locally | Finalization books cumulative allocation liability; creator withdraws using a reentrancy-protected pull payment. |
 | Failure/timeout refunds | Implemented locally | Failed fundraising, rejected votes, or missed milestone submission enable proportional remaining-escrow pull refunds. |
 | Persistent metadata/indexer/database | Deferred | Direct chain reads only; there is no backend, database, event sync, or notification worker. |
@@ -149,10 +149,12 @@ sequenceDiagram
   Wallet->>Campaign: vote(support)
   BackerB->>Wallet: Sign one vote
   Wallet->>Campaign: vote(support)
-  Note over Campaign: Vote window closes after 72 hours
-  actor Finalizer
-  Finalizer->>Wallet: Sign finalize transaction
-  Wallet->>Campaign: finalizeMilestone()
+  Note over Campaign: Last full-snapshot vote finalizes immediately; otherwise voting closes after 72 hours
+  opt Incomplete voting after deadline
+    actor Finalizer
+    Finalizer->>Wallet: Sign finalize transaction
+    Wallet->>Campaign: finalizeMilestone()
+  end
   Campaign-->>UI: State, payout liability, and remaining escrow refreshed
   Creator->>Wallet: Sign withdrawal
   Wallet->>Campaign: withdrawPayout()

@@ -107,12 +107,6 @@ async function approveMilestone(page, title, evidence, chainUrl, milestoneIndex)
     await page.locator("#transaction-status").filter({ hasText: "Cast vote: confirmed" }).waitFor({ timeout: 30_000 });
   }
 
-  await rpc(chainUrl, "evm_increaseTime", [72 * 60 * 60 + 1]);
-  await rpc(chainUrl, "evm_mine");
-  await page.getByRole("button", { name: "Refresh" }).click();
-  const active = card.locator(".milestone-item.is-active");
-  await active.getByRole("button", { name: "Finalize" }).click();
-  await page.locator("#transaction-status").filter({ hasText: "Finalize vote: confirmed" }).waitFor({ timeout: 30_000 });
   await assertEventually(card.locator(".milestone-item").nth(milestoneIndex).locator(".state-pill").filter({ hasText: "Approved" }), "approved milestone state");
 }
 

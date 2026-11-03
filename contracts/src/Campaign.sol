@@ -219,6 +219,10 @@ contract Campaign is ReentrancyGuard {
         if (support) milestone.yesWeight += weight;
         else milestone.noWeight += weight;
         emit VoteCast(currentMilestoneIndex, msg.sender, support, weight);
+
+        if (milestone.yesWeight + milestone.noWeight == fundingSnapshot) {
+            _finalizeMilestone(milestone, currentMilestoneIndex);
+        }
     }
 
     function finalizeMilestone() external nonReentrant {
@@ -227,10 +231,13 @@ contract Campaign is ReentrancyGuard {
         if (milestone.status != MilestoneState.Voting) revert WrongState();
         if (block.timestamp < milestone.votingEndsAt) revert VotingOpen();
 
+        _finalizeMilestone(milestone, currentMilestoneIndex);
+    }
+
+    function _finalizeMilestone(Milestone storage milestone, uint256 finalizedIndex) private {
         uint256 votesCast = milestone.yesWeight + milestone.noWeight;
         bool quorumReached = votesCast * 2 >= fundingSnapshot;
         bool approved = quorumReached && milestone.yesWeight * 2 > votesCast;
-        uint256 finalizedIndex = currentMilestoneIndex;
         emit MilestoneFinalized(finalizedIndex, approved, quorumReached, milestone.yesWeight, milestone.noWeight);
 
         if (!approved) {

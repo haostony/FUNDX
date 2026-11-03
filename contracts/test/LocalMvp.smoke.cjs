@@ -18,9 +18,6 @@ describe("end-to-end local chain workflow", function () {
     await campaign.connect(creator).submitMilestone(evidence, ethers.keccak256(ethers.toUtf8Bytes(evidence)));
     await campaign.connect(backerA).vote(true);
     await campaign.connect(backerB).vote(true);
-    await network.provider.send("evm_increaseTime", [72 * 60 * 60 + 1]);
-    await network.provider.send("evm_mine");
-    await campaign.finalizeMilestone();
 
     expect(await campaign.state()).to.equal(3n);
     expect(await campaign.releasedTotal()).to.equal(1000n);

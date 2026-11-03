@@ -94,17 +94,18 @@ Import account 0 as creator and accounts 1 and 2 as backers using the private ke
    - **Expected:** the milestone enters `Voting`; the UI shows the URL reference and its URI hash. This is not a file upload, and the hash does not verify the remote content.
 4. Switch to each backer and approve once.
    - **Expected:** each vote is weighted by the original `0.4 / 0.6 ETH` contribution. Turnout is `1 / 1 ETH`, quorum is met, and yes weight is `1 ETH`.
-5. In a terminal, advance local time past the 72-hour vote window:
+5. After the final backer votes, the contract automatically applies the result without waiting for the 72-hour deadline.
+   - **Expected:** because both backers approved, milestone 1 is approved; a `0.4 ETH` creator payout liability is recorded; `0.6 ETH` remains in escrow.
+   - If some backers do not vote, voting remains open until the deadline. After 72 hours, anyone may finalize it with the existing transaction. For a local-only demo, advance time using:
 
    ```sh
    npm run demo:advance-vote
    ```
 
-   Refresh, then finalize the vote from any connected account.
-   - **Expected:** milestone 1 is approved; a `0.4 ETH` creator payout liability is recorded; `0.6 ETH` remains in escrow.
+   Refresh, then select **Finalize** from any connected account.
 6. Connect the creator and withdraw.
    - **Expected transfer:** creator receives `0.4 ETH` before gas; remaining escrow `0.6 ETH`.
-7. Repeat evidence submission, two backer votes, time advancement, finalization, and creator withdrawal for milestones 2 and 3.
+7. Repeat evidence submission, two backer votes, and creator withdrawal for milestones 2 and 3.
    - **Expected transfers:** milestone 2 pays `0.3 ETH` (cumulative released `0.7 ETH`, escrow `0.3 ETH`); milestone 3 pays `0.3 ETH` (cumulative released `1 ETH`, escrow `0 ETH`). Campaign status becomes `Completed`.
 
 ## Partial completion followed by a stalled milestone and refunds
@@ -132,7 +133,7 @@ Amounts above are campaign transfers, not exact native-wallet balance deltas. Wa
 ## Governance details shown in the UI
 
 - Funding closes when the exact goal is reached; overfunding is rejected.
-- Voting lasts 72 hours after evidence submission. Each original backer contribution is that backer's fixed voting weight; the creator cannot vote.
+- Voting lasts up to 72 hours after evidence submission. Each original backer contribution is that backer's fixed voting weight; the creator cannot vote. When all snapshot voting weight has voted, the contract immediately finalizes the outcome.
 - Quorum is at least 50% of the funding snapshot. Approval requires yes weight strictly greater than half of votes cast; a tie fails.
 - A vote, payout, funding-failure finalization, expiry, or refund requires an on-chain transaction. A deadline alone does not run code.
 - The evidence URL and hash are public. The URL's contents are not uploaded or independently verified.

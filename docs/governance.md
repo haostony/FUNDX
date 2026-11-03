@@ -18,8 +18,8 @@
 - Voting weight is each backer's original contribution. The creator and non-backers cannot vote. Each backer has one immutable vote per milestone.
 - The denominator for quorum is the fixed `fundingSnapshot`; turnout is `yesWeight + noWeight`. Quorum uses `votesCast * 2 >= fundingSnapshot`, so exactly 50% turnout is sufficient.
 - Approval uses `yesWeight * 2 > votesCast`, so yes votes must strictly exceed 50% of cast weight. A tie, a no majority, or insufficient quorum rejects the milestone.
-- Voting is accepted only while `block.timestamp < votingEndsAt`; finalization is allowed only at or after `votingEndsAt`. Votes cannot be changed or removed.
-- Anyone may finalize after the vote deadline by submitting a transaction. Deadlines do not execute code automatically. The UI shows the recorded tally, voter power, turnout, thresholds, deadline, and the reason a finalized vote did not pass.
+- Voting is accepted only while `block.timestamp < votingEndsAt`; votes cannot be changed or removed. When all of the fixed `fundingSnapshot` voting weight has voted, the last vote transaction immediately finalizes the result, even if time remains.
+- If voting weight is still outstanding at the deadline, anyone may finalize by submitting a transaction. A deadline alone does not execute code. The UI shows the recorded tally, voter power, turnout, thresholds, deadline, and the reason a finalized vote did not pass.
 - A rejection makes remaining escrow refundable. An unsubmitted milestone also makes remaining escrow refundable 30 days after funding closes or the prior milestone is finalized.
 
 ## Payouts and Refunds
