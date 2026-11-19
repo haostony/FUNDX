@@ -63,3 +63,14 @@ For the PostgreSQL test, provision an isolated database and set `TEST_DATABASE_U
 The upload/download tests use actual local files and HTTP, not a PostgreSQL mock.
 The browser test uses a real local API, chain and signature with a simulated
 injected wallet; human MetaMask extension confirmation remains manual.
+
+
+## Full-application integration coverage (November 19, 2026)
+
+The previously missing live indexer/PostgreSQL/API/UI integration is covered by
+`npm run test:application`. Nine scenarios exercise success, refunds, deadline
+finalization, signature and file failures, service restart, canonical fallback,
+reorganization replay and database transaction rollback. Run `npm run test:all`
+for all existing suites plus these scenarios. See the
+[full-application test plan](application-integration-tests.md) for exact assertions,
+prerequisites, isolation, limitations and CI diagnostics.

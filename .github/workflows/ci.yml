@@ -59,15 +59,6 @@ jobs:
       - name: Run wallet browser tests
         run: npm run test:browser
 
-      - name: Upload browser diagnostics
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: wallet-browser-diagnostics
-          path: test-results/
-          if-no-files-found: ignore
-          retention-days: 7
-
       - name: Verify PostgreSQL integration database
         run: |
           node -e "
@@ -85,5 +76,18 @@ jobs:
       - name: Run local-chain smoke test
         run: npm run test:integration
 
+      - name: Run full application integration
+        timeout-minutes: 10
+        run: npm run test:application
+
       - name: Build prototype
         run: npm run build
+
+      - name: Upload browser diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wallet-browser-diagnostics
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7

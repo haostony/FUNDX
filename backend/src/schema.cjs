@@ -25,7 +25,7 @@ CREATE INDEX IF NOT EXISTS events_campaign_block_idx ON chain_events (chain_id, 
 
 async function ensureSchema(pool) { await pool.query(SCHEMA); }
 
-async function persistBlock(pool, chainId, block, logs) {
+async function persistBlock(pool, chainId, block, logs, campaigns = []) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -34,6 +34,15 @@ async function persistBlock(pool, chainId, block, logs) {
       await client.query("DELETE FROM chain_events WHERE chain_id=$1 AND block_number >= $2", [chainId, block.number]);
       await client.query("DELETE FROM indexed_blocks WHERE chain_id=$1 AND block_number >= $2", [chainId, block.number]);
       await client.query("DELETE FROM campaigns WHERE chain_id=$1 AND created_block >= $2", [chainId, block.number]);
+    }
+    for (const campaign of campaigns) {
+      await client.query(`INSERT INTO campaigns(chain_id,address,creator,title,description,goal_wei,funding_deadline,state,total_raised,created_block)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+        ON CONFLICT(chain_id,address) DO UPDATE SET creator=EXCLUDED.creator,title=EXCLUDED.title,
+          description=EXCLUDED.description,goal_wei=EXCLUDED.goal_wei,funding_deadline=EXCLUDED.funding_deadline,
+          state=EXCLUDED.state,total_raised=EXCLUDED.total_raised,created_block=EXCLUDED.created_block`,
+        [chainId,campaign.address.toLowerCase(),campaign.creator.toLowerCase(),campaign.title,campaign.description,
+          campaign.goalWei.toString(),Number(campaign.fundingDeadline),Number(campaign.state),campaign.totalRaised.toString(),campaign.createdBlock]);
     }
     await client.query("INSERT INTO indexed_blocks(chain_id,block_number,block_hash) VALUES($1,$2,$3) ON CONFLICT(chain_id,block_number) DO UPDATE SET block_hash=EXCLUDED.block_hash", [chainId, block.number, block.hash]);
     for (const log of logs) {
@@ -47,4 +56,16 @@ async function persistBlock(pool, chainId, block, logs) {
   finally { client.release(); }
 }
 
-module.exports = { SCHEMA, ensureSchema, persistBlock };
+async function resetChain(pool, chainId) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    for (const table of ["chain_events", "indexed_blocks", "campaigns", "indexer_cursor"]) {
+      await client.query(`DELETE FROM ${table} WHERE chain_id=$1`, [chainId]);
+    }
+    await client.query("COMMIT");
+  } catch (error) { await client.query("ROLLBACK"); throw error; }
+  finally { client.release(); }
+}
+
+module.exports = { SCHEMA, ensureSchema, persistBlock, resetChain };

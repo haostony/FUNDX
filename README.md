@@ -156,6 +156,14 @@ descriptions, milestones, contributions, votes, evidence references, and
 financial state are public on-chain. Full setup and deployment notes are in
 [docs/testnet.md](docs/testnet.md).
 
+## Full-application integration tests
+
+`npm run test:application` exercises contracts, the live indexer, PostgreSQL,
+the API, uploads and Chromium together, including failures and recovery.
+Set `TEST_DATABASE_URL` to a disposable PostgreSQL database; tests use isolated
+schemas, ports and deployment files. `npm run test:all` runs every test layer and
+the production build. See [setup, coverage and diagnostics](docs/application-integration-tests.md).
+
 ## Development Workflow
 
 1. Create a feature branch from `main`.
