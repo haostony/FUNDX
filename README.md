@@ -3,7 +3,7 @@
 FUNDX is a milestone-gated crowdfunding platform. Campaign funding, milestone
 votes, payout liabilities, and refunds are enforced by Solidity contracts.
 The default demo runs on a local Hardhat chain with a PostgreSQL event index;
-optional Sepolia deployment configuration is included for evaluation.
+the CampaignFactory is also deployed to Sepolia for testnet evaluation.
 
 ## Project Status
 
@@ -14,8 +14,8 @@ links and PostgreSQL-backed discovery. Chain contracts remain authoritative.
 Search falls back to canonical chain-loaded results when its PostgreSQL cursor
 is behind the current chain snapshot. Evidence is a URL/reference and URI hash,
 not an uploaded or verified file. Campaign metadata and terms cannot be edited
-after creation. The contracts are not audited; the optional Sepolia deployment
-has not been run.
+after creation. The contracts are not audited; the Sepolia deployment is for
+testing only and is not production-ready.
 
 ## Project Structure
 
@@ -43,7 +43,7 @@ recorded in [docs/governance.md](docs/governance.md).
 ## Prerequisites
 
 - Git
-- Node.js 22 or newer
+- Node.js 22 (the supported project version)
 - npm
 - A modern browser with MetaMask or another EIP-1193 wallet for transactions
 
@@ -92,23 +92,42 @@ npm run api
 
 Open `http://localhost:5173`. Add MetaMask's Hardhat Local network (`http://127.0.0.1:8545`, chain ID `31337`, currency `ETH`) and import local accounts printed by `npm run chain`. Use only the well-known throwaway keys printed by Hardhat; never use these accounts on a public network. Full walkthrough and reset steps are in [docs/demo.md](docs/demo.md).
 
-## Optional Sepolia Testnet
+## Sepolia Testnet Deployment
 
-Sepolia is configured for application testing. Do not use Hardhat's public demo
-keys on Sepolia. Create a separate wallet holding only faucet ETH, copy
-`contracts/.env.example` to `contracts/.env`, and set a private RPC URL,
-testnet-only deployer key, and Etherscan API key. Then run:
+FUNDX's `CampaignFactory` is deployed to Sepolia (chain ID `11155111`):
+[0xDD1fD4902a55B9DD28C7Fb57d300571A30d9756d](https://sepolia.etherscan.io/address/0xDD1fD4902a55B9DD28C7Fb57d300571A30d9756d).
+The deployer has the factory address and ABI files locally. These generated
+files are Git-ignored, so a fresh clone needs those non-secret files shared
+separately or a new factory deployment. This is a testnet deployment, not a
+production release.
+
+To run the frontend against this deployment, copy
+`frontend/.env.sepolia.example` to `frontend/.env.local`, set `VITE_RPC_URL` to
+an Ethereum Sepolia HTTPS endpoint, then run:
+
+```sh
+npm run dev
+```
+
+Connect MetaMask to Sepolia. Each account that submits a transaction needs
+Sepolia test ETH. The Vite URL is local to your computer; hosting the frontend
+publicly is a separate deployment step.
+
+To deploy a new factory, create a separate test-only wallet holding faucet ETH,
+copy `contracts/.env.example` to `contracts/.env`, and set
+`SEPOLIA_RPC_URL` and `DEPLOYER_PRIVATE_KEY`. `ETHERSCAN_API_KEY` is optional.
+Never use Hardhat's public demo keys or a wallet containing real assets. Then
+run:
 
 ```sh
 npm run deploy:sepolia
 ```
 
-The command writes the factory address and ABI to ignored frontend deployment
-files and verifies factory source on Etherscan when the API key is set. Copy
-`frontend/.env.sepolia.example` values into `frontend/.env.local` before
-starting Vite. Campaign descriptions and financial state are public on-chain.
-This deployment costs test ETH and is not a production deployment. Full setup
-details are in [docs/testnet.md](docs/testnet.md).
+That command creates another public factory deployment and rewrites the local
+frontend deployment files. A test ETH transaction fee is charged. Campaign
+descriptions, milestones, contributions, votes, evidence references, and
+financial state are public on-chain. Full setup and deployment notes are in
+[docs/testnet.md](docs/testnet.md).
 
 ## Development Workflow
 

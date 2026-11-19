@@ -68,4 +68,4 @@ The backend exposes read-only campaign search and event routes; it has no privil
 
 ## Deployment Scope
 
-The default and previously verified demo network is Hardhat Local. Sepolia deployment tooling is included for testnet evaluation, but no public deployment has been performed. Each campaign deploys a separate contract, isolating escrow but increasing deployment cost and factory transaction size. Never use Hardhat demo keys on Sepolia or mainnet.
+The default reproducible demo network is Hardhat Local. A `CampaignFactory` is deployed on Sepolia at `0xDD1fD4902a55B9DD28C7Fb57d300571A30d9756d` (chain ID `11155111`) for testnet evaluation. Each campaign deploys a separate contract, isolating escrow but increasing deployment cost and factory transaction size. Never use Hardhat demo keys on Sepolia or mainnet.
