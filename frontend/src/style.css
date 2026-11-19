@@ -204,3 +204,20 @@ h2 { margin-bottom: 0; font: 500 26px/1.2 "Playfair Display", Georgia, serif; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+/* Milestone 5 dashboards, notification inbox, and file integrity feedback */
+.dashboard-summary { display: flex; flex-wrap: wrap; gap: 12px; padding: 20px; margin-bottom: 20px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.dashboard-summary[hidden] { display: none; }
+.notifications-panel { padding: 18px; margin: 20px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.notifications-panel summary { font-weight: 600; cursor: pointer; }
+.notifications-panel > p { margin-top: 12px; color: var(--muted); font-size: 12px; }
+#notification-list { list-style: none; padding: 0; margin: 12px 0 0; max-height: 360px; overflow: auto; }
+.notification-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border-bottom: 1px solid var(--line); }
+.notification-item p { font-size: 12px; margin: 6px 0 0; }
+.notification-item a { font-weight: 600; text-decoration: underline; }
+.notification-item.is-unread { border-left: 3px solid var(--accent); }
+.notification-item.is-read { color: var(--muted); }
+.evidence-verification { display: block; margin-top: 8px; overflow-wrap: anywhere; }
+.inline-action input[type=file] { min-width: 0; max-width: 100%; }
+.evidence-line small { display: block; }
+@media (max-width: 600px) { .notification-item { flex-wrap: wrap; } }

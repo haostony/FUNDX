@@ -4,10 +4,19 @@ const path = require("node:path");
 const { Pool } = require("pg");
 const envFile = path.resolve(__dirname, "../.env");
 if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
+const { createEvidenceHandler } = require("./evidence.cjs");
+const { chainUploadAuthorizer } = require("./evidence-auth.cjs");
+const evidence = createEvidenceHandler({ directory: process.env.EVIDENCE_DIR || path.resolve(__dirname, "../data/evidence"), authorize: chainUploadAuthorizer() });
 const pool = new Pool({ connectionString: process.env.DATABASE_URL || "postgres://fundx:fundx_local_only@localhost:5432/fundx" });
 const server = http.createServer(async (req,res) => {
   res.setHeader("Access-Control-Allow-Origin", process.env.FRONTEND_ORIGIN || "http://localhost:5173");
   res.setHeader("Content-Type","application/json");
+  if (req.method === "OPTIONS") {
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Fundx-Chain, X-Fundx-Factory, X-Fundx-Campaign, X-Fundx-Milestone, X-Fundx-Hash, X-Fundx-Size, X-Fundx-Issued, X-Fundx-Signature");
+    res.writeHead(204); res.end(); return;
+  }
+  if (await evidence(req, res)) return;
   if (req.url === "/health") { try { await pool.query("SELECT 1"); res.end(JSON.stringify({ok:true})); } catch(error) { console.error("Database health check failed:",error); res.statusCode=503; res.end(JSON.stringify({ok:false})); } return; }
   const activity = req.url?.match(/^\/api\/campaigns\/(0x[0-9a-fA-F]{40})\/events(?:\?.*)?$/);
   if (activity) {

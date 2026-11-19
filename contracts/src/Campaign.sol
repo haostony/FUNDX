@@ -27,6 +27,7 @@ contract Campaign is ReentrancyGuard {
         uint256 yesWeight;
         uint256 noWeight;
         MilestoneState status;
+        bool evidenceIsFile;
     }
 
     uint16 public constant BASIS_POINTS = 10_000;
@@ -136,7 +137,8 @@ contract Campaign is ReentrancyGuard {
                     votingEndsAt: 0,
                     yesWeight: 0,
                     noWeight: 0,
-                    status: MilestoneState.Pending
+                    status: MilestoneState.Pending,
+                    evidenceIsFile: false
                 })
             );
         }
@@ -186,12 +188,35 @@ contract Campaign is ReentrancyGuard {
     }
 
     function submitMilestone(string calldata evidenceURI, bytes32 evidenceHash) external {
+        if (evidenceHash != keccak256(bytes(evidenceURI))) revert InvalidEvidence();
+        _submitMilestone(evidenceURI, evidenceHash, false);
+    }
+
+    /// @notice Commits to SHA-256 of the file bytes, rather than a hash of its URI.
+    function submitMilestoneFile(string calldata evidenceURI, bytes32 contentHash) external {
+        bytes memory expected = abi.encodePacked("/api/evidence/", _hexHash(contentHash));
+        if (contentHash == bytes32(0) || keccak256(bytes(evidenceURI)) != keccak256(expected)) {
+            revert InvalidEvidence();
+        }
+        _submitMilestone(evidenceURI, contentHash, true);
+    }
+
+    function _hexHash(bytes32 value) private pure returns (string memory) {
+        bytes memory output = new bytes(64);
+        bytes16 alphabet = "0123456789abcdef";
+        for (uint256 i; i < 32; ++i) {
+            output[i * 2] = alphabet[uint8(value[i]) >> 4];
+            output[i * 2 + 1] = alphabet[uint8(value[i]) & 15];
+        }
+        return string(output);
+    }
+
+    function _submitMilestone(string calldata evidenceURI, bytes32 evidenceHash, bool isFile) private {
         if (msg.sender != creator) revert Unauthorized();
         if (state != State.Active) revert WrongState();
         if (block.timestamp >= submissionDeadline) revert MilestoneNotExpired();
         if (
             bytes(evidenceURI).length == 0 || bytes(evidenceURI).length > 512
-                || evidenceHash != keccak256(bytes(evidenceURI))
         ) {
             revert InvalidEvidence();
         }
@@ -200,6 +225,7 @@ contract Campaign is ReentrancyGuard {
         if (milestone.status != MilestoneState.Pending) revert WrongState();
         milestone.evidenceURI = evidenceURI;
         milestone.evidenceHash = evidenceHash;
+        milestone.evidenceIsFile = isFile;
         milestone.votingEndsAt = uint64(block.timestamp) + VOTING_DURATION;
         milestone.status = MilestoneState.Voting;
         emit MilestoneSubmitted(currentMilestoneIndex, evidenceURI, evidenceHash, milestone.votingEndsAt);

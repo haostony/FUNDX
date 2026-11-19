@@ -38,3 +38,6 @@ Thumbs.db
 # Temporary files
 *.tmp
 *.temp
+
+# Uploaded evidence (persist separately; never commit user files)
+backend/data/

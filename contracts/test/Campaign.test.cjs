@@ -373,3 +373,41 @@ describe("CampaignFactory and Campaign", function () {
     expect(await ethers.provider.getBalance(await campaign.getAddress())).to.equal(0n);
   });
 });
+
+describe("Milestone 5 file evidence and milestone count", function () {
+  it("commits the SHA-256 file digest, validates the content address, and freezes the evidence", async function () {
+    const { campaign, creator, backerA, backerB, outsider } = await deployCampaign(1000n, [10_000]);
+    await fundToGoal(campaign, backerA, backerB);
+    const bytes = ethers.toUtf8Bytes("Signed deliverable file bytes");
+    const hash = ethers.sha256(bytes);
+    const uri = `/api/evidence/${hash.slice(2)}`;
+    await expect(campaign.connect(outsider).submitMilestoneFile(uri, hash)).to.be.revertedWithCustomError(campaign,"Unauthorized");
+    await expect(campaign.connect(creator).submitMilestoneFile("https://example.test/wrong", hash)).to.be.revertedWithCustomError(campaign,"InvalidEvidence");
+    await expect(campaign.connect(creator).submitMilestoneFile(`/api/evidence/${"0".repeat(64)}`, ethers.ZeroHash)).to.be.revertedWithCustomError(campaign,"InvalidEvidence");
+    await campaign.connect(creator).submitMilestoneFile(uri, hash);
+    const milestone=await campaign.getMilestone(0);
+    expect(milestone.evidenceIsFile).to.equal(true);
+    expect(milestone.evidenceURI).to.equal(uri);
+    expect(milestone.evidenceHash).to.equal(hash);
+    expect(milestone.evidenceHash).not.to.equal(ethers.keccak256(ethers.toUtf8Bytes(uri)));
+    await expect(campaign.connect(creator).submitMilestoneFile(uri, hash)).to.be.revertedWithCustomError(campaign,"WrongState");
+    await campaign.connect(backerA).vote(true);
+    await campaign.connect(backerB).vote(true);
+    expect(await campaign.state()).to.equal(3n);
+  });
+
+  it("accepts every supported plan size and rejects zero or nine milestones", async function () {
+    const factory=await ethers.deployContract("CampaignFactory");
+    const block=await ethers.provider.getBlock("latest");
+    const deadline=block.timestamp+7*24*60*60;
+    for (let count=1;count<=8;count++) {
+      const descriptions=Array.from({length:count},(_,i)=>`Deliverable ${i+1}`);
+      const allocations=Array.from({length:count},(_,i)=>Math.floor(10000/count)+(i<10000%count?1:0));
+      await factory.createCampaign(`Plan ${count}`,1000n,deadline,descriptions,allocations);
+      const campaign=await ethers.getContractAt("Campaign",await factory.campaignAt(count-1));
+      expect(await campaign.milestoneCount()).to.equal(BigInt(count));
+    }
+    await expect(factory.createCampaign("None",1000n,deadline,[],[])).to.be.revertedWithCustomError(factory,"InvalidMilestones");
+    await expect(factory.createCampaign("Nine",1000n,deadline,Array(9).fill("Work"),[2000,...Array(8).fill(1000)])).to.be.revertedWithCustomError(factory,"InvalidMilestones");
+  });
+});

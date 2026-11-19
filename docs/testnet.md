@@ -68,3 +68,14 @@ The deployment was confirmed by the successful Hardhat output on November 18,
 2026. Source verification on Etherscan and a manual real-MetaMask browser
 walkthrough remain outstanding. The contracts have not had an independent
 security audit and must not be used with real funds.
+
+
+## Milestone 5 contract compatibility
+
+The Sepolia address above was deployed before the Milestone 5 file-evidence
+extension. It does not acquire new methods when repository code changes. To
+use `submitMilestoneFile` and the expanded `Milestone` result, deploy the updated
+factory, create new campaigns, and use matching generated deployment/ABI files.
+Do not pair newly generated ABIs with the older campaign contracts. The Milestone
+5 file-evidence implementation was verified locally; no updated public deployment
+was performed as part of that work. See [the migration guide](milestone-5.md).

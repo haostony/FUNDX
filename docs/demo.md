@@ -167,3 +167,12 @@ Stop the chain with Ctrl+C and restart `npm run chain`. Redeploy with `npm run d
 - Finalize or expire action unavailable: refresh after the deadline and use a local-only time-advance script. Never run these time scripts against a public network.
 
 No public deployment is part of this demo. Optional Sepolia tooling and its requirements are in [testnet.md](testnet.md).
+
+## Milestone 5 feature demo
+
+Use the updated factory and ABIs (`npm run deploy:local`) and run `npm run api`
+for evidence uploads/downloads. Follow the seven-step acceptance checklist in
+[Milestone 5](milestone-5.md): create one/eight-milestone plans; switch between
+creator/backer dashboards; upload and sign a file commitment; verify bytes as a
+backer; check notifications and read-state persistence. The old three-milestone
+success/refund scenario still works with the default allocation plan.

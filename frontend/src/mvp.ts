@@ -1,4 +1,5 @@
 import "./style.css";
+import { dashboardCampaigns, defaultAllocations, campaignNotices, contentSha256, evidenceUploadMessage, type DashboardView } from "./product";
 import {
   accountFromWalletChange,
   availableCampaignActions,
@@ -38,6 +39,7 @@ type Milestone = {
   allocationBps: bigint;
   evidenceURI: string;
   evidenceHash: string;
+  evidenceIsFile: boolean;
   votingEndsAt: bigint;
   yesWeight: bigint;
   noWeight: bigint;
@@ -94,6 +96,57 @@ let refreshTimer = 0;
 let walletEventsAttached = false;
 let refreshSequence = 0;
 let chainTimestamp = 0;
+const notificationReadCache = new Map<string, Set<string>>();
+let notificationScope = "";
+function dashboardView(): DashboardView {
+  const value = new URLSearchParams(window.location.search).get("view");
+  return value === "creator" || value === "backer" ? value : "all";
+}
+
+function renderMilestoneInputs(): void {
+  const count = Number(document.querySelector<HTMLSelectElement>("#milestone-count")?.value || 3);
+  const container = document.querySelector<HTMLDivElement>("#milestone-inputs");
+  if (!container) return;
+  const previous = Array.from(container.querySelectorAll<HTMLInputElement>("[data-milestone-description]")).map((input) => input.value);
+  const allocations = defaultAllocations(count);
+  container.innerHTML = allocations.map((allocation, index) => `<div class="milestone-input-row"><input class="form-input" data-milestone-description name="milestone${index + 1}" aria-label="Milestone ${index + 1}" maxlength="120" value="${escapeHtml(previous[index] || `Complete deliverable ${index + 1}`)}" required /><input class="form-input allocation-input" name="allocation${index + 1}" aria-label="Milestone ${index + 1} allocation basis points" type="number" min="1" max="10000" value="${allocation}" required /><span>bps</span></div>`).join("");
+}
+
+function notificationReads(): Set<string> {
+  const key = `fundx-notices:${CHAIN_ID}:${deployment?.factoryAddress.toLowerCase()}:${signerAddress.toLowerCase()}`;
+  notificationScope = key;
+  if (!notificationReadCache.has(key)) {
+    let saved: unknown;
+    try { saved = JSON.parse(localStorage.getItem(key) || "[]"); } catch { saved = []; }
+    notificationReadCache.set(key, new Set(Array.isArray(saved) ? saved.filter((item): item is string => typeof item === "string") : []));
+  }
+  return notificationReadCache.get(key)!;
+}
+
+function renderDashboards(): void {
+  const view = dashboardView();
+  document.querySelectorAll<HTMLAnchorElement>("[data-view]").forEach((link) => {
+    link.classList.toggle("active", link.dataset.view === view);
+    if (link.dataset.view === view) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
+  });
+  const summary = document.querySelector<HTMLElement>("#dashboard-summary");
+  const own = dashboardCampaigns(campaigns, signerAddress, view);
+  if (summary) {
+    summary.hidden = view === "all";
+    summary.innerHTML = !signerAddress ? "Connect a wallet to view your dashboard." : view === "creator"
+      ? `<strong>Creator dashboard</strong><span>${own.length} campaigns · ${eth(own.reduce((sum, item) => sum + item.payout, 0n))} available to withdraw</span>`
+      : `<strong>Backer dashboard</strong><span>${own.length} backed campaigns · ${eth(own.reduce((sum, item) => sum + item.contribution, 0n))} contributed · ${eth(own.reduce((sum, item) => sum + (item.state === 2 && !item.refundClaimed ? proportionalRefund(item.contribution, item.refundPool, item.snapshot) : 0n), 0n))} refundable</span>`;
+  }
+  const notices = campaignNotices(campaigns, signerAddress, chainTimestamp);
+  const read = notificationReads();
+  const count = notices.filter((notice) => !read.has(notice.id)).length;
+  const badge = document.querySelector<HTMLElement>("#notification-count");
+  if (badge) badge.textContent = String(count);
+  const list = document.querySelector<HTMLElement>("#notification-list");
+  if (list) list.innerHTML = notices.length ? notices.map((notice) => `<li class="notification-item ${read.has(notice.id) ? "is-read" : "is-unread"}"><div><a href="?campaign=${escapeHtml(notice.address)}">${escapeHtml(notice.title)}</a><p>${escapeHtml(notice.message)}</p></div>${!read.has(notice.id) ? `<button class="filter-button" type="button" data-read-notice="${escapeHtml(notice.id)}">Mark read</button>` : `<span class="muted-copy">Read</span>`}</li>`).join("") : `<li class="empty-state">${signerAddress ? "No campaign notifications yet." : "Connect a wallet to see your notifications."}</li>`;
+  const markAll = document.querySelector<HTMLButtonElement>("#read-all-notices");
+  if (markAll) markAll.disabled = count === 0;
+}
 
 const stateLabels = ["Funding", "Active", "Refundable", "Completed"];
 const milestoneLabels = ["Awaiting submission", "Voting open", "Approved", "Rejected"];
@@ -136,21 +189,24 @@ function render(): void {
       <aside class="sidebar">
         <a class="brand" href="#" aria-label="FUNDX home"><span class="brand-symbol">F</span><span>FUNDX</span></a>
         <div class="nav-label">WORKSPACE</div>
-        <nav aria-label="Main navigation"><a class="nav-item active" href="#overview"><span class="nav-icon">⌂</span>Overview</a><a class="nav-item" href="#campaigns"><span class="nav-icon">▤</span>Campaigns</a></nav>
+        <nav aria-label="Main navigation"><a class="nav-item active" data-view="all" href="?view=all">Explore campaigns</a><a class="nav-item" data-view="creator" href="?view=creator">Creator dashboard</a><a class="nav-item" data-view="backer" href="?view=backer">Backer dashboard</a><a class="nav-item" data-open-notifications href="#notifications">Notifications (<span id="notification-count">0</span>)</a></nav>
         <div class="sidebar-bottom"><div class="demo-note"><span class="demo-indicator"></span><div><strong>Hardhat Local</strong><small>Chain 31337 · test ETH only</small></div></div><div class="profile-button"><span class="avatar">W</span><span><strong id="wallet-account">Wallet disconnected</strong><small id="wallet-network">Read-only view</small></span></div></div>
       </aside>
       <main class="main-content" id="overview">
         <header class="topbar"><div class="breadcrumb">Workspace <span>/</span> Campaigns</div><div class="topbar-actions"><span class="network-label" id="network-status"><span class="network-dot"></span>Connecting to local chain</span><button class="primary-button" id="connect-wallet" type="button">Connect wallet</button></div></header>
-        <section class="welcome-section"><div><p class="eyebrow">FUNDX MILESTONE 4 <span class="live-pill" id="network-pill">LOCAL TEST NETWORK</span></p><h1>Funding with<br />visible progress.</h1><p class="welcome-copy">Campaign funds stay in escrow until milestone votes approve each release.</p></div><button class="primary-button" id="open-create" type="button"><span aria-hidden="true">＋</span> Create campaign</button></section>
+        <section class="welcome-section"><div><p class="eyebrow">FUNDX MILESTONE 5 <span class="live-pill" id="network-pill">LOCAL TEST NETWORK</span></p><h1>Funding with<br />visible progress.</h1><p class="welcome-copy">Campaign funds stay in escrow until milestone votes approve each release.</p></div><button class="primary-button" id="open-create" type="button"><span aria-hidden="true">＋</span> Create campaign</button></section>
         <section class="metrics" aria-label="On-chain campaign summary"><div class="metric"><span class="metric-label">CAMPAIGNS</span><strong id="campaign-count">0</strong><span class="metric-caption">from the connected factory</span></div><div class="metric"><span class="metric-label">ESCROW BALANCE</span><strong id="escrow-total">0 ETH</strong><span class="metric-caption">live chain balances</span></div><div class="metric"><span class="metric-label">NETWORK</span><strong id="chain-id">Unavailable</strong><span class="metric-caption" id="network-caption">Configured deployment</span></div></section>
         <section class="rules-panel" aria-label="How campaign governance works"><strong>Before you contribute</strong><span>Backers vote in proportion to contributions. A milestone needs at least 50% turnout and more than half of votes cast to pass. Voting lasts up to 72 hours and finalizes automatically when all backers have voted. If a milestone fails or is missed, remaining escrow becomes refundable; already released funds are not.</span></section>
+        <section id="dashboard-summary" class="dashboard-summary" aria-live="polite" hidden></section>
+        <details id="notifications" class="notifications-panel"><summary>Notifications</summary><p>Updates for your created and backed campaigns. Read status is saved in this browser for each wallet.</p><button class="filter-button" type="button" id="read-all-notices">Mark all read</button><ul id="notification-list" aria-live="polite"></ul></details>
         <section class="campaign-section" id="campaigns"><div class="section-heading"><div><p class="eyebrow">CONFIRMED CONTRACT STATE</p><h2 id="campaign-heading">Campaigns</h2></div><div class="section-controls"><label class="search-box"><span aria-hidden="true">⌕</span><input id="campaign-search" type="search" placeholder="Search title, story, creator" aria-label="Search campaigns" /></label><select class="filter-select" id="campaign-filter" aria-label="Filter campaigns by status"><option value="all">All statuses</option><option value="funding">Funding</option><option value="active">In progress</option><option value="refundable">Refundable</option><option value="completed">Completed</option></select><button class="filter-button" id="refresh" type="button">Refresh</button></div></div><p class="index-status" id="index-status" role="status" aria-live="polite">Campaign index has not been checked.</p><button class="back-to-campaigns" id="show-all-campaigns" type="button" hidden>← Show all campaigns</button><p class="transaction-status" id="transaction-status" role="status" aria-live="polite" hidden></p><div class="campaign-list" id="campaign-list"><p class="empty-state">Loading deployment...</p></div><p class="prototype-disclaimer">Transactions require wallet confirmation. Testnet and local ETH have no real value. Never use Hardhat demo keys on a public network.</p></section>
-        <footer class="page-footer"><span>FUNDX <span class="footer-divider">/</span> MILESTONE 4</span><span id="factory-address">Factory not loaded</span></footer>
+        <footer class="page-footer"><span>FUNDX <span class="footer-divider">/</span> MILESTONE 5</span><span id="factory-address">Factory not loaded</span></footer>
       </main>
     </div>
-    <dialog id="campaign-dialog" class="campaign-dialog"><form id="campaign-form"><div class="dialog-heading"><div><p class="eyebrow">ON-CHAIN CAMPAIGN</p><h2>Create a campaign</h2></div><button class="icon-button close-dialog" type="button" aria-label="Close dialog">×</button></div><label class="field-label" for="campaign-title">Title</label><input class="form-input" id="campaign-title" name="title" maxlength="100" required /><label class="field-label" for="campaign-description">Project description <span class="field-hint">(public and stored on-chain)</span></label><textarea class="form-input description-input" id="campaign-description" name="description" maxlength="1000" rows="4" required placeholder="What are you building, who benefits, and how will milestones show progress?"></textarea><div class="form-grid"><div><label class="field-label" for="campaign-goal">Goal (ETH)</label><input class="form-input" id="campaign-goal" name="goal" type="number" min="0.000000000000000001" step="any" required /></div><div><label class="field-label" for="funding-days">Funding period (days)</label><input class="form-input" id="funding-days" name="days" type="number" min="1" max="90" value="7" required /></div></div><p class="eyebrow milestone-form-label">MILESTONES · ALLOCATIONS TOTAL 100%</p><div class="milestone-input-row"><input class="form-input" name="milestone1" aria-label="Milestone 1" maxlength="120" value="Complete the first deliverable" required /><input class="form-input allocation-input" name="allocation1" aria-label="Milestone 1 allocation basis points" type="number" min="1" max="9999" value="4000" required /><span>bps</span></div><div class="milestone-input-row"><input class="form-input" name="milestone2" aria-label="Milestone 2" maxlength="120" value="Complete the second deliverable" required /><input class="form-input allocation-input" name="allocation2" aria-label="Milestone 2 allocation basis points" type="number" min="1" max="9999" value="3000" required /><span>bps</span></div><div class="milestone-input-row"><input class="form-input" name="milestone3" aria-label="Milestone 3" maxlength="120" value="Deliver the final project" required /><input class="form-input allocation-input" name="allocation3" aria-label="Milestone 3 allocation basis points" type="number" min="1" max="9999" value="3000" required /><span>bps</span></div><p class="dialog-note">The description is permanent and public on this chain. A confirmed wallet transaction deploys a separate Campaign contract.</p><div class="dialog-actions"><button class="secondary-button close-dialog" type="button">Cancel</button><button class="primary-button" type="submit">Create on-chain</button></div></form></dialog>
+    <dialog id="campaign-dialog" class="campaign-dialog"><form id="campaign-form"><div class="dialog-heading"><div><p class="eyebrow">ON-CHAIN CAMPAIGN</p><h2>Create a campaign</h2></div><button class="icon-button close-dialog" type="button" aria-label="Close dialog">×</button></div><label class="field-label" for="campaign-title">Title</label><input class="form-input" id="campaign-title" name="title" maxlength="100" required /><label class="field-label" for="campaign-description">Project description <span class="field-hint">(public and stored on-chain)</span></label><textarea class="form-input description-input" id="campaign-description" name="description" maxlength="1000" rows="4" required placeholder="What are you building, who benefits, and how will milestones show progress?"></textarea><div class="form-grid"><div><label class="field-label" for="campaign-goal">Goal (ETH)</label><input class="form-input" id="campaign-goal" name="goal" type="number" min="0.000000000000000001" step="any" required /></div><div><label class="field-label" for="funding-days">Funding period (days)</label><input class="form-input" id="funding-days" name="days" type="number" min="1" max="90" value="7" required /></div></div><p class="eyebrow milestone-form-label">MILESTONES · ALLOCATIONS TOTAL 100%</p><label class="field-label" for="milestone-count">Number of milestones</label><select class="form-input" id="milestone-count" name="milestoneCount">${Array.from({length:8}, (_, i) => `<option value="${i + 1}" ${i === 2 ? "selected" : ""}>${i + 1}</option>`).join("")}</select><p class="dialog-note">Changing the count redistributes allocations to total 100%. You can adjust them before creating the campaign.</p><div id="milestone-inputs"></div><p class="dialog-note">The description is permanent and public on this chain. A confirmed wallet transaction deploys a separate Campaign contract.</p><div class="dialog-actions"><button class="secondary-button close-dialog" type="button">Cancel</button><button class="primary-button" type="submit">Create on-chain</button></div></form></dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>`;
 
+  renderMilestoneInputs();
   bindEvents();
   void refreshCampaigns();
   refreshTimer = window.setInterval(() => void refreshCampaigns(), 10_000);
@@ -217,7 +273,7 @@ async function refreshCampaigns(): Promise<boolean> {
         const result = await readAt<Record<string, unknown>>(contract, "getMilestone", milestoneIndex);
         milestones.push({
           description: String(result.description), allocationBps: BigInt(String(result.allocationBps)),
-          evidenceURI: String(result.evidenceURI), evidenceHash: String(result.evidenceHash),
+          evidenceURI: String(result.evidenceURI), evidenceHash: String(result.evidenceHash), evidenceIsFile: Boolean(result.evidenceIsFile),
           votingEndsAt: BigInt(String(result.votingEndsAt)), yesWeight: BigInt(String(result.yesWeight)),
           noWeight: BigInt(String(result.noWeight)), status: Number(result.status),
         });
@@ -283,7 +339,7 @@ function renderMilestone(milestone: Milestone, index: number, campaign: Campaign
   const votesCast = milestone.yesWeight + milestone.noWeight;
   let actions = "";
   if (active && milestone.status === 0 && creator && now < Number(campaign.submissionDeadline)) {
-    actions = `<div class="inline-action"><input class="form-input" data-evidence="${campaign.address}" placeholder="Evidence URL (https:// or IPFS gateway)" aria-label="Evidence URL for milestone ${index + 1}" /><button class="secondary-button" data-action="submit" data-address="${campaign.address}" type="button">Submit for vote</button></div>`;
+    actions = `<div class="inline-action"><input class="form-input" data-evidence="${campaign.address}" placeholder="Evidence URL (https:// or IPFS gateway)" aria-label="Evidence URL for milestone ${index + 1}" /><button class="secondary-button" data-action="submit" data-address="${campaign.address}" type="button">Submit for vote</button></div><div class="inline-action"><input class="form-input" type="file" data-evidence-file="${campaign.address}" aria-label="Evidence file for milestone ${index + 1}" /><button class="secondary-button" data-action="upload-evidence" data-address="${campaign.address}" type="button">Upload file and submit</button></div><small>File limit: 10 MiB. Upload requires a wallet signature, then a transaction. Uploaded files are public.</small>`;
   } else if (active && milestone.status === 0 && milestoneActions.includes("enable-refunds")) {
     actions = `<button class="secondary-button" data-action="expire" data-address="${campaign.address}" type="button">Enable refunds (milestone expired)</button>`;
   } else if (voting) {
@@ -296,11 +352,12 @@ function renderMilestone(milestone: Milestone, index: number, campaign: Campaign
         ? `Not approved: ${eth(milestone.yesWeight)} yes, ${eth(milestone.noWeight)} no; turnout ${eth(votesCast)} did not meet the 50% quorum of ${eth(campaign.snapshot)}.`
         : `Not approved: ${eth(milestone.yesWeight)} yes, ${eth(milestone.noWeight)} no; yes votes did not exceed half of votes cast, so a tie or no majority fails.`}</p>`
       : "";
-  const safeEvidenceUrl = evidenceHref(milestone.evidenceURI);
+  const safeEvidenceUrl = milestone.evidenceIsFile && /^\/api\/evidence\/[0-9a-f]{64}$/.test(milestone.evidenceURI) ? milestone.evidenceURI : evidenceHref(milestone.evidenceURI);
   const evidence = milestone.evidenceURI
     ? `${safeEvidenceUrl ? `<a href="${safeEvidenceUrl}" target="_blank" rel="noopener noreferrer">Evidence</a>` : escapeHtml(milestone.evidenceURI)} · <code>${escapeHtml(milestone.evidenceHash)}</code>`
     : "Evidence not submitted";
-  return `<div class="milestone-item ${active ? "is-active" : ""}"><div class="milestone-number">${index + 1}</div><div class="milestone-detail"><div class="milestone-title-line"><strong>${escapeHtml(milestone.description)}</strong><span>${(Number(milestone.allocationBps) / 100).toFixed(2)}%</span><span class="state-pill">${milestoneLabels[milestone.status] ?? "Unknown"}</span></div><div class="evidence-line">${evidence}</div>${submissionInfo}${actions}${outcome}</div></div>`;
+  const verification = milestone.evidenceIsFile ? `<button class="filter-button" type="button" data-action="verify-evidence" data-address="${campaign.address}" data-milestone="${index}">Verify file integrity</button><span class="evidence-verification" role="status" data-verification="${campaign.address}:${index}"></span><small>SHA-256 commits to file bytes; integrity verification does not judge the work.</small>` : "";
+  return `<div class="milestone-item ${active ? "is-active" : ""}"><div class="milestone-number">${index + 1}</div><div class="milestone-detail"><div class="milestone-title-line"><strong>${escapeHtml(milestone.description)}</strong><span>${(Number(milestone.allocationBps) / 100).toFixed(2)}%</span><span class="state-pill">${milestoneLabels[milestone.status] ?? "Unknown"}</span></div><div class="evidence-line">${evidence}${verification}</div>${submissionInfo}${actions}${outcome}</div></div>`;
 }
 
 function renderCampaign(campaign: Campaign): string {
@@ -346,10 +403,12 @@ function renderCampaignList(): void {
   if (!list) return;
   const params = new URLSearchParams(window.location.search);
   const focusedAddress = params.get("campaign")?.toLowerCase() ?? "";
-  const matching = focusedAddress ? campaigns : filterCampaigns(campaigns, campaignQuery, campaignFilter);
+  renderDashboards();
+  const scoped = dashboardCampaigns(campaigns, signerAddress, dashboardView());
+  const matching = focusedAddress ? campaigns : filterCampaigns(scoped, campaignQuery, campaignFilter);
   const visible = (focusedAddress ? matching.filter((item) => item.address.toLowerCase() === focusedAddress) : matching)
-    .filter((item) => !indexedAddresses || indexedAddresses.has(item.address.toLowerCase()));
-  if (heading) heading.textContent = focusedAddress ? "Campaign details" : "Campaigns";
+    .filter((item) => focusedAddress || dashboardView() !== "all" || !indexedAddresses || indexedAddresses.has(item.address.toLowerCase()));
+  if (heading) heading.textContent = focusedAddress ? "Campaign details" : dashboardView() === "creator" ? "Your campaigns" : dashboardView() === "backer" ? "Campaigns you backed" : "Campaigns";
   if (showAll) showAll.hidden = !focusedAddress;
   list.innerHTML = visible.length
     ? visible.map(renderCampaign).join("")
@@ -436,6 +495,8 @@ async function connectWallet(): Promise<void> {
     walletEventsAttached = true;
     wallet.on?.("accountsChanged", (value) => {
       signerAddress = accountFromWalletChange(value);
+      campaigns = [];
+      renderCampaignList();
       updateWalletDisplay();
       void refreshCampaigns();
     });
@@ -443,6 +504,8 @@ async function connectWallet(): Promise<void> {
       const session = sessionFromChainChange(value, CHAIN_ID, signerAddress);
       walletChainId = session.chainId;
       signerAddress = session.account;
+      campaigns = [];
+      renderCampaignList();
       updateWalletDisplay();
       void refreshCampaigns();
     });
@@ -498,6 +561,13 @@ async function send(label: string, action: () => Promise<Tx>): Promise<void> {
 function bindEvents(): void {
   const dialog = document.querySelector<HTMLDialogElement>("#campaign-dialog");
   const form = document.querySelector<HTMLFormElement>("#campaign-form");
+  document.querySelector("#milestone-count")?.addEventListener("change", renderMilestoneInputs);
+  document.querySelector("#read-all-notices")?.addEventListener("click", () => {
+    const read = notificationReads();
+    campaignNotices(campaigns, signerAddress, chainTimestamp).forEach((notice) => read.add(notice.id));
+    try { localStorage.setItem(notificationScope, JSON.stringify([...read])); } catch { /* In-memory read status remains available. */ }
+    renderDashboards();
+  });
   document.querySelector("#connect-wallet")?.addEventListener("click", () => void connectWallet().catch((error) => showStatus("failed", `Wallet: ${errorText(error)}`)));
   document.querySelector("#open-create")?.addEventListener("click", () => dialog?.showModal());
   document.querySelector("#refresh")?.addEventListener("click", () => void refreshCampaigns());
@@ -523,10 +593,13 @@ function bindEvents(): void {
     const data = new FormData(form);
     const title = String(data.get("title")).trim();
     const description = String(data.get("description")).trim();
-    const descriptions = [1, 2, 3].map((index) => String(data.get(`milestone${index}`)).trim());
-    const allocations = [1, 2, 3].map((index) => Number(data.get(`allocation${index}`)));
+    const count = Number(data.get("milestoneCount"));
+    if (!Number.isInteger(count) || count < 1 || count > 8) { showStatus("failed", "Choose 1–8 milestones."); return; }
+    const indexes = Array.from({length: count}, (_, index) => index + 1);
+    const descriptions = indexes.map((index) => String(data.get(`milestone${index}`)).trim());
+    const allocations = indexes.map((index) => Number(data.get(`allocation${index}`)));
     const days = Number(data.get("days"));
-    if (!title || !description || toUtf8Bytes(description).length > 1000 || descriptions.some((item) => !item) || allocations.some((item) => !Number.isInteger(item)) || allocations.reduce((sum, item) => sum + item, 0) !== 10_000) {
+    if (!title || !description || toUtf8Bytes(description).length > 1000 || descriptions.some((item) => !item) || allocations.some((item) => !Number.isInteger(item) || item <= 0 || item > 10_000) || allocations.reduce((sum, item) => sum + item, 0) !== 10_000) {
       showStatus("failed", "Enter a title, project description, all milestones, and allocations totaling exactly 10,000 basis points.");
       return;
     }
@@ -552,6 +625,24 @@ function bindEvents(): void {
 
   app?.addEventListener("click", (event) => {
     const target = event.target;
+    if (target instanceof HTMLAnchorElement && target.hasAttribute("data-open-notifications")) {
+      const inbox = document.querySelector<HTMLDetailsElement>("#notifications");
+      if (inbox) inbox.open = true;
+    }
+    if (target instanceof HTMLAnchorElement && target.dataset.view) {
+      event.preventDefault();
+      const url = new URL(window.location.href);
+      url.searchParams.set("view", target.dataset.view);
+      url.searchParams.delete("campaign");
+      window.history.pushState({}, "", url);
+      renderCampaignList();
+      return;
+    }
+    if (target instanceof HTMLButtonElement && target.dataset.readNotice) {
+      const read = notificationReads(); read.add(target.dataset.readNotice);
+      try { localStorage.setItem(notificationScope, JSON.stringify([...read])); } catch { /* Keep in memory. */ }
+      renderDashboards(); return;
+    }
     if (target instanceof HTMLButtonElement && target.matches(".share-campaign") && target.dataset.share) {
       void navigator.clipboard.writeText(target.dataset.share)
         .then(() => showStatus("confirmed", "Shareable campaign link copied. Recipients need this app configured for the same network."))
@@ -563,7 +654,49 @@ function bindEvents(): void {
     const campaign = campaigns.find((item) => item.address.toLowerCase() === target.dataset.address!.toLowerCase());
     if (!campaign) return;
     const action = target.dataset.action;
-    if (action === "contribute") {
+    if (action === "verify-evidence") {
+      const index = Number(target.dataset.milestone);
+      const milestone = campaign.milestones[index];
+      const result = card?.querySelector<HTMLElement>(`[data-verification="${campaign.address}:${index}"]`);
+      if (!result || !milestone?.evidenceIsFile) return;
+      target.disabled = true;
+      result.textContent = "Checking downloaded file…";
+      void (async () => {
+        try {
+          if (!/^\/api\/evidence\/[0-9a-f]{64}$/.test(milestone.evidenceURI)) throw new Error("Unsupported evidence location.");
+          const response = await fetch(milestone.evidenceURI);
+          if (!response.ok) throw new Error("File unavailable or failed the server integrity check.");
+          const bytes = await response.arrayBuffer();
+          if (await contentSha256(bytes) !== milestone.evidenceHash.toLowerCase()) throw new Error("File does not match the on-chain content hash.");
+          result.textContent = "Verified: file bytes match the on-chain SHA-256 hash.";
+        } catch (error) { result.textContent = `Verification failed: ${errorText(error)}`; }
+        finally { target.disabled = false; }
+      })();
+    } else if (action === "upload-evidence") {
+      const file = card?.querySelector<HTMLInputElement>("[data-evidence-file]")?.files?.[0];
+      if (!file || file.size < 1 || file.size > 10 * 1024 * 1024) { showStatus("failed", "Choose a file between 1 byte and 10 MiB."); return; }
+      const owner = signerAddress;
+      const milestoneIndex = campaign.currentMilestone;
+      const factoryAddress = deployment!.factoryAddress;
+      target.disabled = true;
+      void send("Upload evidence", async () => {
+        const signerContract = await getCampaignSigner(campaign.address);
+        const bytes = await file.arrayBuffer();
+        const hash = await contentSha256(bytes);
+        const issued = Date.now();
+        const signer = await browserProvider!.getSigner(owner);
+        const signature = await signer.signMessage(evidenceUploadMessage(CHAIN_ID.toString(), factoryAddress, campaign.address, milestoneIndex, hash, file.size, issued));
+        const response = await fetch("/api/evidence", { method: "POST", headers: {
+          "Content-Type": "application/octet-stream", "X-Fundx-Chain": CHAIN_ID.toString(), "X-Fundx-Factory": factoryAddress,
+          "X-Fundx-Campaign": campaign.address, "X-Fundx-Milestone": String(milestoneIndex), "X-Fundx-Hash": hash,
+          "X-Fundx-Size": String(file.size), "X-Fundx-Issued": String(issued), "X-Fundx-Signature": signature,
+        }, body: bytes });
+        const body = await response.json() as { uri?: string; hash?: string; error?: string };
+        if (!response.ok || body.hash !== hash || body.uri !== `/api/evidence/${hash.slice(2)}`) throw new Error(body.error || "Upload response did not match file contents.");
+        if (owner !== signerAddress || BigInt(String(await window.ethereum!.request({method:"eth_chainId"}))) !== CHAIN_ID) throw new Error("Wallet changed during upload. Reconnect and try again.");
+        return await signerContract.getFunction("submitMilestoneFile").send(body.uri, hash) as Tx;
+      }).finally(() => { target.disabled = false; });
+    } else if (action === "contribute") {
       const input = card?.querySelector<HTMLInputElement>("[data-contribution]");
       let amount: bigint;
       try { amount = parseEther(input?.value ?? ""); }

@@ -17,7 +17,7 @@ const accounts = [
   "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
   "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc",
 ];
-let chain, vite, browser;
+let chain, vite, browser, api;
 let context, page, traceStarted = false;
 
 async function unusedPort() {
@@ -51,11 +51,13 @@ async function rpc(url, method, params = []) {
   return body.result;
 }
 
-async function createCampaign(page, title, { holdForWalletApproval = false } = {}) {
+async function createCampaign(page, title, { holdForWalletApproval = false, milestoneCount = 3 } = {}) {
   await page.getByRole("button", { name: /Create campaign/ }).click();
   await page.locator("#campaign-title").fill(title);
   await page.locator("#campaign-description").fill(`${title} browser E2E fixture.`);
   await page.locator("#campaign-goal").fill("1");
+  await page.locator("#milestone-count").selectOption(String(milestoneCount));
+  assert.equal(await page.locator("#milestone-inputs .milestone-input-row").count(), milestoneCount);
   if (holdForWalletApproval) await page.evaluate(() => window.ethereum.holdNextTransaction());
   await page.getByRole("button", { name: "Create on-chain" }).click();
   if (holdForWalletApproval) {
@@ -120,7 +122,14 @@ test("browser E2E with an injected test wallet creates, funds, votes, releases, 
   const frontendPort = await unusedPort();
   const chainUrl = `http://127.0.0.1:${chainPort}`;
   const frontendUrl = `http://127.0.0.1:${frontendPort}`;
-  const env = { ...process.env, LOCAL_RPC_URL: chainUrl, VITE_RPC_URL: chainUrl };
+  const apiPort = await unusedPort();
+  const evidenceDirectory = await fs.mkdtemp(path.join(require("node:os").tmpdir(), "fundx-browser-evidence-"));
+  const apiUrl = `http://127.0.0.1:${apiPort}`;
+  const env = { ...process.env, LOCAL_RPC_URL: chainUrl, RPC_URL: chainUrl, VITE_RPC_URL: chainUrl, API_PROXY_URL: apiUrl, API_PORT: String(apiPort), EVIDENCE_DIR: evidenceDirectory };
+  const generatedFiles = ["deployments/31337.json", "contracts/factory-abi.json", "contracts/campaign-abi.json"];
+  const savedGenerated = await Promise.all(generatedFiles.map(async file => {
+    try { return await fs.readFile(path.join(frontend,"public",file)); } catch { return undefined; }
+  }));
 
   t.after(async () => {
     const resultsPath = process.env.TEST_ARTIFACTS_DIR || path.join(root, "test-results");
@@ -135,6 +144,12 @@ test("browser E2E with an injected test wallet creates, funds, votes, releases, 
     await browser?.close();
     vite?.kill("SIGTERM");
     chain?.kill("SIGTERM");
+    api?.kill("SIGTERM");
+    await fs.rm(evidenceDirectory, {recursive:true, force:true});
+    for (let i=0; i<generatedFiles.length; i++) {
+      const file=path.join(frontend,"public",generatedFiles[i]);
+      if (savedGenerated[i]) await fs.writeFile(file,savedGenerated[i]); else await fs.rm(file,{force:true});
+    }
   });
 
   chain = spawn(process.execPath, [hardhatCli, "node", "--hostname", "127.0.0.1", "--port", String(chainPort)], {
@@ -153,6 +168,9 @@ test("browser E2E with an injected test wallet creates, funds, votes, releases, 
   });
   assert.equal(deploy.status, 0, deploy.stdout + deploy.stderr);
 
+  api = spawn(process.execPath, [path.join(root,"backend/src/server.cjs")], { cwd:root, env, stdio:"ignore" });
+  await waitFor(`${apiUrl}/api/evidence/${"0".repeat(64)}`, async response => response.status === 404, "evidence API");
+
   vite = spawn(process.execPath, [viteCli, "--host", "127.0.0.1", "--port", String(frontendPort), "--strictPort"], {
     cwd: frontend, env, stdio: "ignore",
   });
@@ -162,6 +180,12 @@ test("browser E2E with an injected test wallet creates, funds, votes, releases, 
   context = await browser.newContext();
   await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
   traceStarted = true;
+  const { HDNodeWallet, getBytes } = require("ethers");
+  await context.exposeFunction("signTestMessage", (hex, address) => {
+    const index=accounts.findIndex(account => account.toLowerCase() === address.toLowerCase());
+    assert.ok(index >= 0);
+    return HDNodeWallet.fromPhrase("test test test test test test test test test test test junk", undefined, `m/44'/60'/0'/0/${index}`).signMessage(getBytes(hex));
+  });
   await context.addInitScript(({ accountList, rpcEndpoint }) => {
     let selectedAccount = accountList[0];
     let rejectNext = false;
@@ -171,6 +195,7 @@ test("browser E2E with an injected test wallet creates, funds, votes, releases, 
     const listeners = new Map();
     window.ethereum = {
       request: async ({ method, params = [] }) => {
+        if (method === "personal_sign") return window.signTestMessage(params[0], params[1]);
         if (method === "eth_chainId") return "0x7a69";
         if (method === "eth_accounts" || method === "eth_requestAccounts") return [selectedAccount];
         if (method === "wallet_switchEthereumChain" || method === "wallet_addEthereumChain") return null;
@@ -269,4 +294,77 @@ test("browser E2E with an injected test wallet creates, funds, votes, releases, 
   await refundCard.getByRole("button", { name: "Claim 0.36 ETH proportional refund" }).click();
   await page.locator("#transaction-status").filter({ hasText: "Claim refund: confirmed" }).waitFor({ timeout: 30_000 });
   await refundCard.getByText("0.4 ETH / 0.6 ETH").waitFor();
+
+  // Milestone 5: selectable counts, distinct dashboards, durable inbox, and file integrity.
+  await switchAccount(page, accounts[0]);
+  await page.getByRole("link", {name:"Creator dashboard", exact:true}).click();
+  await page.getByText("Your campaigns", {exact:true}).waitFor();
+  await createCampaign(page, "Eight milestone plan", {milestoneCount:8});
+  assert.equal(await page.locator(".chain-card").filter({hasText:"Eight milestone plan"}).locator(".milestone-item").count(),8);
+  await page.getByRole("button",{name:/Create campaign/}).click();
+  await page.locator("#campaign-title").fill("Invalid allocation");
+  await page.locator("#campaign-description").fill("Invalid total must not submit.");
+  await page.locator("#campaign-goal").fill("1");
+  await page.locator("#milestone-count").selectOption("1");
+  await page.locator('[name="allocation1"]').fill("9999");
+  await page.getByRole("button",{name:"Create on-chain"}).click();
+  await page.locator("#transaction-status").filter({hasText:"allocations totaling exactly 10,000"}).waitFor();
+  await page.getByRole("button",{name:"Cancel",exact:true}).click();
+  await createCampaign(page, "Single file evidence plan", {milestoneCount:1});
+  assert.equal(await page.locator(".chain-card").filter({hasText:"Single file evidence plan"}).locator(".milestone-item").count(),1);
+  await page.getByRole("link", {name:"Backer dashboard", exact:true}).click();
+  assert.equal(await page.locator(".chain-card").count(),0, "creator has not backed any campaigns");
+  await page.getByRole("link", {name:"Explore campaigns", exact:true}).click();
+  await contribute(page,"Single file evidence plan",accounts[1],"0.4");
+  await contribute(page,"Single file evidence plan",accounts[2],"0.6");
+  await page.getByRole("link", {name:"Backer dashboard", exact:true}).click();
+  const fileCard=page.locator(".chain-card").filter({hasText:"Single file evidence plan"});
+  await fileCard.waitFor();
+  assert.equal(await page.locator(".chain-card").filter({hasText:"Eight milestone plan"}).count(),0, "unbacked campaign is excluded");
+  await switchAccount(page,accounts[0]);
+  await page.getByRole("link", {name:"Creator dashboard", exact:true}).click();
+  await fileCard.waitFor();
+  const fileBytes=Buffer.from("Milestone 5 evidence: the delivered project report.");
+  const { uploadMessage, digest } = require("../../backend/src/evidence.cjs");
+  const deployment = JSON.parse(await fs.readFile(path.join(frontend,"public/deployments/31337.json"),"utf8"));
+  const uploadInfo = {chainId:"31337",factory:deployment.factoryAddress,campaign:(await fileCard.getAttribute("id")).slice("campaign-".length),milestone:0,hash:digest(fileBytes),size:fileBytes.length,issued:Date.now()};
+  const uploadAs = async (accountIndex, overrides={}) => {
+    const info={...uploadInfo,...overrides};
+    const signer=HDNodeWallet.fromPhrase("test test test test test test test test test test test junk",undefined,`m/44'/60'/0'/0/${accountIndex}`);
+    const signature=await signer.signMessage(uploadMessage(info));
+    const headers=Object.fromEntries(Object.entries(info).map(([key,value])=>[`x-fundx-${key === "chainId" ? "chain" : key}`,String(value)]));
+    headers["x-fundx-signature"]=signature;
+    return fetch(apiUrl+"/api/evidence",{method:"POST",headers,body:fileBytes});
+  };
+  assert.equal((await uploadAs(1)).status,403,"backer cannot authorize a creator upload");
+  assert.equal((await uploadAs(0,{chainId:"1"})).status,403,"wrong chain is rejected");
+  assert.equal((await uploadAs(0,{factory:accounts[2]})).status,403,"wrong factory is rejected");
+  await fileCard.locator("[data-evidence-file]").setInputFiles({name:"report.txt",mimeType:"text/plain",buffer:fileBytes});
+  await fileCard.getByRole("button", {name:"Upload file and submit", exact:true}).click();
+  await page.locator("#transaction-status").filter({hasText:"Upload evidence: confirmed"}).waitFor({timeout:30_000});
+  assert.equal((await uploadAs(0)).status,403,"frozen voting evidence rejects another upload");
+  const fileUrl=await fileCard.getByRole("link",{name:"Evidence",exact:true}).getAttribute("href");
+  assert.match(fileUrl,/^\/api\/evidence\/[0-9a-f]{64}$/);
+  await switchAccount(page,accounts[1]);
+  await page.getByRole("link", {name:"Backer dashboard", exact:true}).click();
+  await fileCard.getByRole("button",{name:"Verify file integrity"}).click();
+  await fileCard.getByText("Verified: file bytes match the on-chain SHA-256 hash.",{exact:true}).waitFor();
+  await page.locator("#notifications summary").click();
+  await page.locator("#notification-list").getByText(/Milestone 1: evidence submitted/).waitFor();
+  await page.getByRole("button",{name:"Mark all read",exact:true}).click();
+  assert.equal(await page.locator("#notification-count").textContent(),"0");
+  await page.reload();
+  await page.getByRole("button",{name:"Connect wallet"}).click();
+  await page.getByRole("button",{name:/^0xf39f/}).waitFor(); // Test wallet resets to creator on page load.
+  await switchAccount(page,accounts[1]);
+  await fileCard.waitFor();
+  await page.waitForFunction(() => document.querySelector("#notification-count")?.textContent === "0");
+  // A compromised download endpoint cannot bypass independent client verification.
+  await page.route(`**${fileUrl}`, route => route.fulfill({status:200,contentType:"application/octet-stream",body:"replaced by untrusted server"}));
+  await fileCard.getByRole("button",{name:"Verify file integrity"}).click();
+  await fileCard.getByText(/does not match the on-chain content hash/).waitFor();
+  await page.unroute(`**${fileUrl}`);
+  await fs.writeFile(path.join(evidenceDirectory,fileUrl.split("/").pop()),"tampered file bytes");
+  await fileCard.getByRole("button",{name:"Verify file integrity"}).click();
+  await fileCard.getByText(/Verification failed:/).waitFor();
 });

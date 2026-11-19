@@ -46,3 +46,20 @@ For the PostgreSQL test, provision an isolated database and set `TEST_DATABASE_U
 - Verify the first 0.4 ETH payout and the remaining 0.24/0.36 ETH claims; account for gas separately.
 - Verify the indexer's database cursor and actual PostgreSQL integration test; do not rely on the in-memory mock.
 - Compare all rows in [feature-status.md](feature-status.md) to the team's accepted Milestone 1 scope and fill all official team fields.
+
+
+## Milestone 5 additions
+
+| Case | Preconditions / action | Expected result | Coverage |
+| --- | --- | --- | --- |
+| M5-01 | Create plans with 1–8 milestones; try zero/nine and invalid allocations | Exact count; positive integer BPS sum 10,000; invalid input rejected | Contract, frontend utility; browser creates one/eight |
+| M5-02 | Switch creator/backer/disconnected wallets and dashboard views | Only owned/backed campaigns and account-specific amounts/actions shown | Frontend utility + browser |
+| M5-03 | Open notifications after funding/evidence/outcomes; mark read and reload | Participant-only messages; read state persists per wallet/factory/chain | Frontend utility + browser reload/account-switch flow |
+| M5-04 | Creator signs upload; read back bytes after server restart | Hash/size/signature validated; durable content address and identical bytes | Real HTTP/file-store test + browser/API/chain flow |
+| M5-05 | Ineligible signer, expired authorization, mismatched content or size | Upload rejected; no false success or hash commitment | Evidence API tests; browser uploads with chain authorization |
+| M5-06 | Submit file hash on chain then attempt evidence replacement | Creator-only SHA-256 commitment; noncanonical URI and mutation rejected | Contract suite |
+| M5-07 | Backer verifies original and tampered downloaded file | Original matches on-chain hash; corruption fails server/browser verification | Evidence API + browser |
+
+The upload/download tests use actual local files and HTTP, not a PostgreSQL mock.
+The browser test uses a real local API, chain and signature with a simulated
+injected wallet; human MetaMask extension confirmation remains manual.
