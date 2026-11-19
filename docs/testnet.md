@@ -6,9 +6,8 @@ The deployment block is `12165604`. Sepolia is an Ethereum testnet for
 application development; this deployment is not production-ready.
 [Ethereum network guidance](https://ethereum.org/developers/docs/networks/)
 
-The frontend deployment config and ABIs are generated locally and Git-ignored.
-A fresh clone therefore needs those non-secret files shared separately to use
-this exact factory; otherwise, a teammate can deploy a new factory. The
+The non-secret Sepolia deployment config and ABIs are checked into the
+repository so teammates can use this exact factory without redeploying it. The
 frontend can run locally against Sepolia; a public website URL requires
 hosting the frontend separately.
 
@@ -56,7 +55,7 @@ deploys a new factory and writes the address and ABIs to the frontend. If an
 Etherscan API key is configured, it attempts source verification; otherwise it
 prints the manual verification command. Use `npm run deploy:sepolia` only when
 you intend to create another factory. The browser app uses
-`VITE_CHAIN_ID=11155111` and loads the generated Sepolia deployment config.
+`VITE_CHAIN_ID=11155111` and loads the checked-in Sepolia deployment config.
 
 Use the factory address shown in the app to inspect the deployment. Every
 campaign is a separate escrow contract. Campaign descriptions, milestones,

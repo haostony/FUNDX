@@ -105,22 +105,40 @@ Open `http://localhost:5173`. Add MetaMask's Hardhat Local network (`http://127.
 
 FUNDX's `CampaignFactory` is deployed to Sepolia (chain ID `11155111`):
 [0xDD1fD4902a55B9DD28C7Fb57d300571A30d9756d](https://sepolia.etherscan.io/address/0xDD1fD4902a55B9DD28C7Fb57d300571A30d9756d).
-The deployer has the factory address and ABI files locally. These generated
-files are Git-ignored, so a fresh clone needs those non-secret files shared
-separately or a new factory deployment. This is a testnet deployment, not a
+The public factory address and ABI files are checked into the repository so
+teammates can use the same deployment. This is a testnet deployment, not a
 production release.
 
-To run the frontend against this deployment, copy
-`frontend/.env.sepolia.example` to `frontend/.env.local`, set `VITE_RPC_URL` to
-an Ethereum Sepolia HTTPS endpoint, then run:
+### Run the existing Sepolia deployment
+
+From the repository root, install dependencies if needed and copy the example
+environment file:
+
+```sh
+npm ci
+cp frontend/.env.sepolia.example frontend/.env.local
+```
+
+Open `frontend/.env.local`. Keep `VITE_CHAIN_ID=11155111` and set
+`VITE_RPC_URL` to your own provider's Ethereum Sepolia HTTPS endpoint, for
+example:
+
+```env
+VITE_CHAIN_ID=11155111
+VITE_RPC_URL=https://your-sepolia-rpc-provider/your-api-key
+```
+
+Save the file, then start the frontend:
 
 ```sh
 npm run dev
 ```
 
-Connect MetaMask to Sepolia. Each account that submits a transaction needs
-Sepolia test ETH. The Vite URL is local to your computer; hosting the frontend
-publicly is a separate deployment step.
+Open the local Vite URL, connect MetaMask, and choose Sepolia. Each account
+that submits a transaction needs Sepolia test ETH. Teammates do not need the
+deployer private key to use this deployment. `.env.local` is Git-ignored; do
+not commit it or share an RPC URL containing your API key. The Vite URL is
+local to your computer; hosting the frontend publicly is a separate step.
 
 To deploy a new factory, create a separate test-only wallet holding faucet ETH,
 copy `contracts/.env.example` to `contracts/.env`, and set

@@ -11,8 +11,6 @@ node_modules/
 dist/
 build/
 frontend/public/deployments/31337.json
-frontend/public/deployments/11155111.json
-frontend/public/contracts/*-abi.json
 artifacts/
 cache/
 coverage/
