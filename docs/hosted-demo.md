@@ -25,7 +25,7 @@ Build the Vite app from the repository root with `npm ci` and `npm run build --p
 ## Reviewing the demo
 
 1. Open the Vercel deployment and select **Connect wallet**. Approve adding or switching to **FUNDX Demo** in MetaMask.
-2. Select **Claim demo ETH**. The faucet sends 2 simulated ETH per wallet per chain instance, subject to availability.
+2. Select **Claim demo ETH**. The faucet sends 10 simulated ETH per wallet per chain instance, subject to availability.
 3. Use a separate demo wallet to contribute and vote. The network uses chain ID **31338** and the Render `/rpc` URL.
 
 A cold start can take time. A Render restart creates a new Hardhat chain and ends the previous campaigns. The site loads the current factory dynamically. The indexer reconciles old projections against block hashes. Evidence files remain in Supabase Storage. If MetaMask shows pending transactions from the previous chain, clear activity for the demo network in MetaMask before retrying.

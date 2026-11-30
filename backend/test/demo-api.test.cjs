@@ -63,9 +63,9 @@ test("demo RPC rejects privileged methods and the faucet funds a wallet only onc
   const { address } = Wallet.createRandom();
   const claim = await post("/api/demo/faucet", { address });
   assert.equal(claim.status, 200);
-  assert.equal((await claim.json()).amount, "2");
+  assert.equal((await claim.json()).amount, "10");
   assert.equal(faucets.length, 1);
   assert.equal(faucets[0].to, address);
-  assert.equal(faucets[0].value, parseEther("2"));
+  assert.equal(faucets[0].value, parseEther("10"));
   assert.equal((await post("/api/demo/faucet", { address })).status, 429);
 });

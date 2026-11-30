@@ -26,7 +26,8 @@ async function readJson(req, limit) {
 function createDemoHandler(json) {
   const provider = new JsonRpcProvider(process.env.RPC_URL);
   const faucet = new NonceManager(new Wallet(process.env.FUNDX_FAUCET_KEY, provider));
-  const amount = parseEther("2");
+  const claimAmount = "10";
+  const amount = parseEther(claimAmount);
   const wallets = new Set();
   const sources = new Map();
   const rpcSources = new Map();
@@ -124,7 +125,7 @@ function createDemoHandler(json) {
     const transfer = queue.then(async () => {
       try {
         const tx = await faucet.sendTransaction({ to: address, value: amount, gasLimit: 21000 });
-        json(res, 200, { hash: tx.hash, amount: "2" });
+        json(res, 200, { hash: tx.hash, amount: claimAmount });
       } catch {
         faucet.reset();
         wallets.delete(address);

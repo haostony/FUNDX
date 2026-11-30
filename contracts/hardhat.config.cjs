@@ -20,8 +20,11 @@ module.exports = {
     ...(process.env.FUNDX_HOSTED === "1" ? {
       hardhat: {
         chainId: 31338,
-        accounts: [process.env.FUNDX_DEPLOYER_KEY, process.env.FUNDX_FAUCET_KEY]
-          .map(privateKey => ({ privateKey, balance: "1000000000000000000000" })),
+        accounts: [
+          { privateKey: process.env.FUNDX_DEPLOYER_KEY, balance: "1000000000000000000000" },
+          // Cover 300 claims of 10 ETH each and leave a reserve for gas.
+          { privateKey: process.env.FUNDX_FAUCET_KEY, balance: "3100000000000000000000" },
+        ],
       },
       hosted: {
         url: process.env.RPC_URL,
