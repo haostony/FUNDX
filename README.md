@@ -49,6 +49,10 @@ recorded in [docs/governance.md](docs/governance.md).
 | Testing | ESLint, TypeScript, Hardhat and Mocha/Chai |
 | CI | GitHub Actions |
 
+## Hosted demo
+
+See the [hosted demo guide](docs/hosted-demo.md) for Render, Vercel, Supabase, and MetaMask setup.
+
 ## Prerequisites
 
 - Git

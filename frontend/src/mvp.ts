@@ -73,8 +73,10 @@ type Campaign = {
 type Deployment = { chainId: string; factoryAddress: string; networkName: string };
 type Tx = { wait: () => Promise<unknown> };
 
-const CHAIN_ID = BigInt(import.meta.env.VITE_CHAIN_ID || "31337");
-const RPC_URL = import.meta.env.VITE_RPC_URL || (CHAIN_ID === 31337n ? "http://127.0.0.1:8545" : "");
+const DEMO_API = (import.meta.env.VITE_DEMO_API_URL || "").replace(/\/$/, "");
+const CHAIN_ID = BigInt(DEMO_API ? "31338" : import.meta.env.VITE_CHAIN_ID || "31337");
+const RPC_URL = DEMO_API ? DEMO_API + "/rpc" : import.meta.env.VITE_RPC_URL || (CHAIN_ID === 31337n ? "http://127.0.0.1:8545" : "");
+const NETWORK_NAME = DEMO_API ? "FUNDX Demo" : CHAIN_ID === 31337n ? "Hardhat Local" : `Chain ${CHAIN_ID}`;
 const provider = new JsonRpcProvider(RPC_URL);
 const app = document.querySelector<HTMLDivElement>("#app");
 if (!app) throw new Error("Application root was not found");
@@ -190,10 +192,10 @@ function render(): void {
         <a class="brand" href="#" aria-label="FUNDX home"><span class="brand-symbol">F</span><span>FUNDX</span></a>
         <div class="nav-label">WORKSPACE</div>
         <nav aria-label="Main navigation"><a class="nav-item active" data-view="all" href="?view=all">Explore campaigns</a><a class="nav-item" data-view="creator" href="?view=creator">Creator dashboard</a><a class="nav-item" data-view="backer" href="?view=backer">Backer dashboard</a><a class="nav-item" data-open-notifications href="#notifications">Notifications (<span id="notification-count">0</span>)</a></nav>
-        <div class="sidebar-bottom"><div class="demo-note"><span class="demo-indicator"></span><div><strong>Hardhat Local</strong><small>Chain 31337 · test ETH only</small></div></div><div class="profile-button"><span class="avatar">W</span><span><strong id="wallet-account">Wallet disconnected</strong><small id="wallet-network">Read-only view</small></span></div></div>
+        <div class="sidebar-bottom"><div class="demo-note"><span class="demo-indicator"></span><div><strong>${NETWORK_NAME}</strong><small>${DEMO_API ? "Simulated funds · campaigns reset on restart" : `Chain ${CHAIN_ID} · test ETH only`}</small></div></div><div class="profile-button"><span class="avatar">W</span><span><strong id="wallet-account">Wallet disconnected</strong><small id="wallet-network">Read-only view</small></span></div></div>
       </aside>
       <main class="main-content" id="overview">
-        <header class="topbar"><div class="breadcrumb">Workspace <span>/</span> Campaigns</div><div class="topbar-actions"><span class="network-label" id="network-status"><span class="network-dot"></span>Connecting to local chain</span><button class="primary-button" id="connect-wallet" type="button">Connect wallet</button></div></header>
+        <header class="topbar"><div class="breadcrumb">Workspace <span>/</span> Campaigns</div><div class="topbar-actions"><span class="network-label" id="network-status"><span class="network-dot"></span>Connecting to chain</span>${DEMO_API ? `<button class="primary-button" id="claim-demo" type="button" disabled>Claim demo ETH</button>` : ""}<button class="primary-button" id="connect-wallet" type="button">Connect wallet</button></div></header>
         <section class="welcome-section"><div><p class="eyebrow">FUNDX MILESTONE 5 <span class="live-pill" id="network-pill">LOCAL TEST NETWORK</span></p><h1>Funding with<br />visible progress.</h1><p class="welcome-copy">Campaign funds stay in escrow until milestone votes approve each release.</p></div><button class="primary-button" id="open-create" type="button"><span aria-hidden="true">＋</span> Create campaign</button></section>
         <section class="metrics" aria-label="On-chain campaign summary"><div class="metric"><span class="metric-label">CAMPAIGNS</span><strong id="campaign-count">0</strong><span class="metric-caption">from the connected factory</span></div><div class="metric"><span class="metric-label">ESCROW BALANCE</span><strong id="escrow-total">0 ETH</strong><span class="metric-caption">live chain balances</span></div><div class="metric"><span class="metric-label">NETWORK</span><strong id="chain-id">Unavailable</strong><span class="metric-caption" id="network-caption">Configured deployment</span></div></section>
         <section class="rules-panel" aria-label="How campaign governance works"><strong>Before you contribute</strong><span>Backers vote in proportion to contributions. A milestone needs at least 50% turnout and more than half of votes cast to pass. Voting lasts up to 72 hours and finalizes automatically when all backers have voted. If a milestone fails or is missed, remaining escrow becomes refundable; already released funds are not.</span></section>
@@ -213,6 +215,14 @@ function render(): void {
 }
 
 async function loadDeployment(): Promise<void> {
+  if (DEMO_API) {
+    const response = await fetch(`${DEMO_API}/api/demo/deployment`, { cache: "no-store" });
+    if (!response.ok) throw new Error("The FUNDX demo is starting. Try again shortly.");
+    const config = await response.json() as { deployment: Deployment; factoryAbi: InterfaceAbi; campaignAbi: InterfaceAbi };
+    if (BigInt(config.deployment.chainId) !== CHAIN_ID) throw new Error("The demo configuration reports a different chain.");
+    ({ deployment, factoryAbi, campaignAbi } = config);
+    return;
+  }
   const responses = await Promise.all([
     fetch(`/deployments/${CHAIN_ID}.json`),
     fetch("/contracts/factory-abi.json"),
@@ -228,7 +238,7 @@ async function loadDeployment(): Promise<void> {
 async function refreshCampaigns(): Promise<boolean> {
   const sequence = ++refreshSequence;
   try {
-    if (!deployment || !factoryAbi || !campaignAbi) await loadDeployment();
+    if (DEMO_API || !deployment || !factoryAbi || !campaignAbi) await loadDeployment();
     const network = await provider.getNetwork();
     if (network.chainId !== CHAIN_ID) throw new Error(`RPC is not connected to configured chain ${CHAIN_ID}.`);
     const blockTag = await provider.getBlockNumber();
@@ -420,7 +430,7 @@ async function refreshIndexedSearch(): Promise<void> {
   try {
     const statusCode: Record<CampaignFilter, string> = { all:"", funding:"0", active:"1", refundable:"2", completed:"3" };
     const params = new URLSearchParams({ q: campaignQuery, state: statusCode[campaignFilter], chainId: CHAIN_ID.toString() });
-    const response = await fetch(`/api/campaigns?${params}`);
+    const response = await fetch(`${DEMO_API}/api/campaigns?${params}`);
     if (!response.ok) throw new Error("Campaign index unavailable");
     const body = await response.json() as {
       chainId?: number;
@@ -477,7 +487,7 @@ async function connectWallet(): Promise<void> {
       if (error && typeof error === "object" && "code" in error && error.code === 4902) {
         if (!RPC_URL) throw new Error("Set VITE_RPC_URL to the selected network RPC before connecting.", { cause: error });
         const chainHex = `0x${CHAIN_ID.toString(16)}`;
-        const networkName = deployment?.networkName ?? (CHAIN_ID === 31337n ? "Hardhat Local" : `Chain ${CHAIN_ID}`);
+        const networkName = deployment?.networkName ?? NETWORK_NAME;
         const currencyName = CHAIN_ID === 31337n ? "Hardhat ETH" : "Test ETH";
         await wallet.request({ method: "wallet_addEthereumChain", params: [{ chainId: chainHex, chainName: networkName, rpcUrls: [RPC_URL], nativeCurrency: { name: currencyName, symbol: "ETH", decimals: 18 } }] });
         await wallet.request({ method: "wallet_switchEthereumChain", params: [{ chainId: chainHex }] });
@@ -515,25 +525,27 @@ async function connectWallet(): Promise<void> {
 }
 
 function updateWalletDisplay(): void {
+  const claim = document.querySelector<HTMLButtonElement>("#claim-demo");
+  if (claim) claim.disabled = !signerAddress || walletChainId !== CHAIN_ID;
   const button = document.querySelector<HTMLButtonElement>("#connect-wallet");
   const account = document.querySelector<HTMLElement>("#wallet-account");
   const network = document.querySelector<HTMLElement>("#wallet-network");
   if (button) button.textContent = signerAddress ? `${signerAddress.slice(0, 6)}...${signerAddress.slice(-4)}` : "Connect wallet";
   if (account) account.textContent = signerAddress ? `${signerAddress.slice(0, 6)}...${signerAddress.slice(-4)}` : "Wallet disconnected";
-  if (network) network.textContent = signerAddress && walletChainId === CHAIN_ID ? "Hardhat Local · 31337" : "Read-only view";
+  if (network) network.textContent = signerAddress && walletChainId === CHAIN_ID ? `${NETWORK_NAME} · ${CHAIN_ID}` : "Read-only view";
 }
 
 async function getCampaignSigner(address: string): Promise<Contract> {
   if (!browserProvider || !signerAddress) throw new Error("Connect a wallet first.");
   const network = await browserProvider.getNetwork();
-  if (network.chainId !== CHAIN_ID) throw new Error("Switch MetaMask to Hardhat Local, chain 31337.");
+  if (network.chainId !== CHAIN_ID) throw new Error(`Switch MetaMask to ${NETWORK_NAME} (${CHAIN_ID}).`);
   const signer = await browserProvider.getSigner(signerAddress);
   return new Contract(address, campaignAbi!, signer);
 }
 
 async function send(label: string, action: () => Promise<Tx>): Promise<void> {
   if (!signerAddress || walletChainId !== CHAIN_ID || !browserProvider) {
-    showStatus("failed", "Connect a wallet on Hardhat Local (chain 31337) first.");
+    showStatus("failed", `Connect a wallet on ${NETWORK_NAME} (${CHAIN_ID}) first.`);
     return;
   }
   try {
@@ -542,7 +554,7 @@ async function send(label: string, action: () => Promise<Tx>): Promise<void> {
     if (currentChain !== CHAIN_ID) {
       signerAddress = "";
       updateWalletDisplay();
-      throw new Error("Switch MetaMask to Hardhat Local (chain 31337) before sending.");
+      throw new Error(`Switch MetaMask to ${NETWORK_NAME} (${CHAIN_ID}) before sending.`);
     }
     showStatus("pending", `${label}: confirm the transaction in your wallet.`);
     const tx = await action();
@@ -567,6 +579,22 @@ function bindEvents(): void {
     campaignNotices(campaigns, signerAddress, chainTimestamp).forEach((notice) => read.add(notice.id));
     try { localStorage.setItem(notificationScope, JSON.stringify([...read])); } catch { /* In-memory read status remains available. */ }
     renderDashboards();
+  });
+  document.querySelector("#claim-demo")?.addEventListener("click", event => {
+    const button = event.currentTarget as HTMLButtonElement;
+    button.disabled = true;
+    void (async () => {
+      try {
+        const response = await fetch(`${DEMO_API}/api/demo/faucet`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ address: signerAddress }),
+        });
+        const data = await response.json() as { amount?: string; error?: string };
+        if (!response.ok) throw new Error(data.error || "The demo faucet did not respond.");
+        showStatus("confirmed", `Sent ${data.amount} simulated ETH to your wallet.`);
+      } catch (error) { showStatus("failed", `Faucet: ${errorText(error)}`); }
+      finally { updateWalletDisplay(); }
+    })();
   });
   document.querySelector("#connect-wallet")?.addEventListener("click", () => void connectWallet().catch((error) => showStatus("failed", `Wallet: ${errorText(error)}`)));
   document.querySelector("#open-create")?.addEventListener("click", () => dialog?.showModal());
@@ -664,7 +692,7 @@ function bindEvents(): void {
       void (async () => {
         try {
           if (!/^\/api\/evidence\/[0-9a-f]{64}$/.test(milestone.evidenceURI)) throw new Error("Unsupported evidence location.");
-          const response = await fetch(milestone.evidenceURI);
+          const response = await fetch(`${DEMO_API}${milestone.evidenceURI}`);
           if (!response.ok) throw new Error("File unavailable or failed the server integrity check.");
           const bytes = await response.arrayBuffer();
           if (await contentSha256(bytes) !== milestone.evidenceHash.toLowerCase()) throw new Error("File does not match the on-chain content hash.");
@@ -686,7 +714,7 @@ function bindEvents(): void {
         const issued = Date.now();
         const signer = await browserProvider!.getSigner(owner);
         const signature = await signer.signMessage(evidenceUploadMessage(CHAIN_ID.toString(), factoryAddress, campaign.address, milestoneIndex, hash, file.size, issued));
-        const response = await fetch("/api/evidence", { method: "POST", headers: {
+        const response = await fetch(`${DEMO_API}/api/evidence`, { method: "POST", headers: {
           "Content-Type": "application/octet-stream", "X-Fundx-Chain": CHAIN_ID.toString(), "X-Fundx-Factory": factoryAddress,
           "X-Fundx-Campaign": campaign.address, "X-Fundx-Milestone": String(milestoneIndex), "X-Fundx-Hash": hash,
           "X-Fundx-Size": String(file.size), "X-Fundx-Issued": String(issued), "X-Fundx-Signature": signature,

@@ -1,5 +1,4 @@
-const path = require("node:path");
-const fs = require("node:fs/promises");
+const { fileStorage } = require("./evidence-storage.cjs");
 const { createHash } = require("node:crypto");
 const { verifyMessage } = require("ethers");
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -7,7 +6,7 @@ const digest = bytes => `0x${createHash("sha256").update(bytes).digest("hex")}`;
 const uploadMessage = ({ chainId, factory, campaign, milestone, hash, size, issued }) =>
   `FUNDX evidence upload\nChain: ${chainId}\nFactory: ${factory.toLowerCase()}\nCampaign: ${campaign.toLowerCase()}\nMilestone: ${milestone}\nSHA-256: ${hash.toLowerCase()}\nBytes: ${size}\nIssued: ${issued}`;
 
-function createEvidenceHandler({ directory, authorize }) {
+function createEvidenceHandler({ directory, authorize, storage = fileStorage(directory) }) {
   return async function handleEvidence(req, res) {
     const url = new URL(req.url, "http://localhost");
     if (!/^\/api\/evidence(?:\/|$)/.test(url.pathname)) return false;
@@ -15,7 +14,7 @@ function createEvidenceHandler({ directory, authorize }) {
     try {
       const download = url.pathname.match(/^\/api\/evidence\/([0-9a-f]{64})$/);
       if (req.method === "GET" && download) {
-        const bytes = await fs.readFile(path.join(directory, download[1]));
+        const bytes = await storage.read(download[1]);
         if (digest(bytes) !== `0x${download[1]}`) { reply(409, { error: "Stored evidence failed its integrity check." }); return true; }
         res.writeHead(200, {
           "Content-Type": "application/octet-stream", "X-Content-Type-Options": "nosniff",
@@ -50,12 +49,7 @@ function createEvidenceHandler({ directory, authorize }) {
       }
       const bytes = Buffer.concat(chunks);
       if (size !== info.size || digest(bytes) !== info.hash) { reply(422, { error: "Evidence bytes do not match the signed hash and size." }); return true; }
-      await fs.mkdir(directory, { recursive: true });
-      const target = path.join(directory, info.hash.slice(2));
-      // Atomic rename prevents readers seeing a partial upload. The name is the content hash.
-      const temp = `${target}.${require("node:crypto").randomUUID()}.tmp`;
-      try { await fs.writeFile(temp, bytes, { flag: "wx" }); await fs.rename(temp, target); }
-      finally { await fs.rm(temp, { force: true }); }
+      await storage.write(info.hash.slice(2), bytes);
       reply(201, { uri: `/api/evidence/${info.hash.slice(2)}`, hash: info.hash, size });
     } catch (error) {
       if (error.code === "ENOENT") reply(404, { error: "Evidence file not found." });

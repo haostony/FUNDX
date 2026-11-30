@@ -17,6 +17,7 @@
     "demo:expire-milestone": "npm run expire-milestone --prefix contracts",
     "indexer": "npm run indexer --prefix backend",
     "api": "npm run api --prefix backend",
+    "start:hosted": "node backend/src/hosted.cjs",
     "test:backend": "npm run test --prefix backend",
     "lint": "eslint frontend/src",
     "build": "npm run build --prefix frontend && npm run compile --prefix contracts",

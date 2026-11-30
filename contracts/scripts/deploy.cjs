@@ -5,6 +5,7 @@ const { artifacts, ethers, run } = require("hardhat");
 async function main() {
   const network = await ethers.provider.getNetwork();
   const allowedNetworks = new Map([[31337n, "Hardhat Local"], [11155111n, "Sepolia Testnet"]]);
+  if (process.env.FUNDX_HOSTED === "1") allowedNetworks.set(31338n, "FUNDX Demo");
   const networkName = allowedNetworks.get(network.chainId);
   if (!networkName) {
     throw new Error(`Refusing deployment on unapproved chain ${network.chainId}; supported chains are local Hardhat and Sepolia testnet`);
@@ -17,7 +18,7 @@ async function main() {
   const deploymentReceipt = await factory.deploymentTransaction().wait();
   if (!deploymentReceipt) throw new Error("Factory deployment was not mined.");
   const factoryAddress = await factory.getAddress();
-  const frontendRoot = path.resolve(__dirname, "../../frontend/public");
+  const frontendRoot = process.env.FUNDX_PUBLIC_DIR || path.resolve(__dirname, "../../frontend/public");
   const outputPath = path.join(frontendRoot, `deployments/${network.chainId}.json`);
   const factoryArtifact = await artifacts.readArtifact("CampaignFactory");
   const campaignArtifact = await artifacts.readArtifact("Campaign");

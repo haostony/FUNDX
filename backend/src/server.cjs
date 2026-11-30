@@ -6,19 +6,26 @@ const envFile = path.resolve(__dirname, "../.env");
 if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
 const { createEvidenceHandler } = require("./evidence.cjs");
 const { chainUploadAuthorizer } = require("./evidence-auth.cjs");
-const evidence = createEvidenceHandler({ directory:process.env.EVIDENCE_DIR || path.resolve(__dirname, "../data/evidence"), authorize:chainUploadAuthorizer() });
+const hosted = process.env.FUNDX_HOSTED === "1";
+const demoHandler = hosted ? require("./demo-api.cjs").createDemoHandler(jsonReply) : null;
+const evidence = createEvidenceHandler({ directory:process.env.EVIDENCE_DIR || path.resolve(__dirname, "../data/evidence"), authorize:chainUploadAuthorizer(), storage: hosted ? require("./evidence-storage.cjs").supabaseStorage({ url: process.env.SUPABASE_URL, key: process.env.SUPABASE_STORAGE_KEY, bucket: process.env.SUPABASE_EVIDENCE_BUCKET || "evidence" }) : undefined });
 const pool = new Pool({ connectionString:process.env.DATABASE_URL || "postgres://fundx:fundx_local_only@localhost:5432/fundx" });
-const json = (res, status, body) => { res.writeHead(status, {"Content-Type":"application/json"}); res.end(JSON.stringify(body)); };
+function jsonReply(res, status, body) { res.writeHead(status, {"Content-Type":"application/json"}); res.end(JSON.stringify(body)); }
+const json = jsonReply;
 
 const server = http.createServer(async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", process.env.FRONTEND_ORIGIN || "http://localhost:5173");
+  const url = new URL(req.url, "http://localhost");
+  if (demoHandler) {
+    try { if (await demoHandler(req, res, url)) return; }
+    catch { json(res, 503, { error: "Demo service is starting or temporarily unavailable." }); return; }
+  }
   if (req.method === "OPTIONS") {
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Fundx-Chain, X-Fundx-Factory, X-Fundx-Campaign, X-Fundx-Milestone, X-Fundx-Hash, X-Fundx-Size, X-Fundx-Issued, X-Fundx-Signature");
     res.writeHead(204); res.end(); return;
   }
   if (await evidence(req, res)) return;
-  const url = new URL(req.url, "http://localhost");
   const activity = url.pathname.match(/^\/api\/campaigns\/(0x[0-9a-fA-F]{40})\/events$/);
   if (!["/health", "/api/campaigns"].includes(url.pathname) && !activity) { json(res, 404, {error:"Not found"}); return; }
   if (req.method !== "GET") { res.setHeader("Allow", "GET, OPTIONS"); json(res, 405, {error:"Method not allowed"}); return; }
@@ -56,4 +63,5 @@ const server = http.createServer(async (req, res) => {
     }
   } catch (error) { console.error("Campaign query failed:", error); json(res, 503, {error:"Campaign index unavailable"}); }
 });
-server.listen(Number(process.env.API_PORT || 3000), "0.0.0.0", () => console.log(`FUNDX index API listening on :${process.env.API_PORT || 3000}`));
+const port = Number(process.env.PORT || process.env.API_PORT || 3000);
+server.listen(port, "0.0.0.0", () => console.log(`FUNDX index API listening on :${port}`));

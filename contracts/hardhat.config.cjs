@@ -17,6 +17,18 @@ module.exports = {
     artifacts: "./artifacts",
   },
   networks: {
+    ...(process.env.FUNDX_HOSTED === "1" ? {
+      hardhat: {
+        chainId: 31338,
+        accounts: [process.env.FUNDX_DEPLOYER_KEY, process.env.FUNDX_FAUCET_KEY]
+          .map(privateKey => ({ privateKey, balance: "1000000000000000000000" })),
+      },
+      hosted: {
+        url: process.env.RPC_URL,
+        chainId: 31338,
+        accounts: [process.env.FUNDX_DEPLOYER_KEY],
+      },
+    } : {}),
     localhost: {
       url: process.env.LOCAL_RPC_URL || "http://127.0.0.1:8545",
       chainId: 31337,
