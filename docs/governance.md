@@ -70,7 +70,7 @@ The backend exposes read-only campaign search and event routes; it has no privil
 
 The default reproducible demo network is Hardhat Local. A `CampaignFactory` is deployed on Sepolia at `0xDD1fD4902a55B9DD28C7Fb57d300571A30d9756d` (chain ID `11155111`) for testnet evaluation. Each campaign deploys a separate contract, isolating escrow but increasing deployment cost and factory transaction size. Never use Hardhat demo keys on Sepolia or mainnet.
 
-## Milestone 5 file evidence extension
+## Milestone 6 file evidence extension
 
 The reference-only method remains available. The new `submitMilestoneFile`
 method freezes a SHA-256 commitment to the actual file bytes, a canonical
@@ -78,5 +78,5 @@ method freezes a SHA-256 commitment to the actual file bytes, a canonical
 signature-based upload authorization are handled by the API; creator-only,
 current-milestone and submission-deadline rules still apply on-chain. Backers
 can verify downloaded bytes against the stored digest before voting. This
-checks integrity, not truth or project quality. See [Milestone 5](milestone-5.md)
+checks integrity, not truth or project quality. See [Milestone 6](milestone-6.md)
 for public-file storage, deployment and availability requirements.

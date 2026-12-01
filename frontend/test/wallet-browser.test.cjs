@@ -295,7 +295,7 @@ test("browser E2E with an injected test wallet creates, funds, votes, releases, 
   await page.locator("#transaction-status").filter({ hasText: "Claim refund: confirmed" }).waitFor({ timeout: 30_000 });
   await refundCard.getByText("0.4 ETH / 0.6 ETH").waitFor();
 
-  // Milestone 5: selectable counts, distinct dashboards, durable inbox, and file integrity.
+  // Milestone 6: selectable counts, distinct dashboards, durable inbox, and file integrity.
   await switchAccount(page, accounts[0]);
   await page.getByRole("link", {name:"Creator dashboard", exact:true}).click();
   await page.getByText("Your campaigns", {exact:true}).waitFor();
@@ -324,7 +324,7 @@ test("browser E2E with an injected test wallet creates, funds, votes, releases, 
   await switchAccount(page,accounts[0]);
   await page.getByRole("link", {name:"Creator dashboard", exact:true}).click();
   await fileCard.waitFor();
-  const fileBytes=Buffer.from("Milestone 5 evidence: the delivered project report.");
+  const fileBytes=Buffer.from("Milestone 6 evidence: the delivered project report.");
   const { uploadMessage, digest } = require("../../backend/src/evidence.cjs");
   const deployment = JSON.parse(await fs.readFile(path.join(frontend,"public/deployments/31337.json"),"utf8"));
   const uploadInfo = {chainId:"31337",factory:deployment.factoryAddress,campaign:(await fileCard.getAttribute("id")).slice("campaign-".length),milestone:0,hash:digest(fileBytes),size:fileBytes.length,issued:Date.now()};

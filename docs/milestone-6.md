@@ -1,4 +1,4 @@
-# Milestone 5 — Required feature completion
+# Milestone 6 — Required feature completion
 
 The three previously incomplete features are now implemented locally. The implementation and verification details are recorded below. Existing Milestone 3/4 reports describe historical
 scope; this document and the current feature matrix describe the new behavior.
@@ -96,7 +96,7 @@ persistent evidence service, since on-chain evidence paths are relative.
 
 ## Validation
 
-See the Milestone 5 rows in [test-plan.md](test-plan.md). The browser test runs
+See the Milestone 6 rows in [test-plan.md](test-plan.md). The browser test runs
 an isolated chain, real API and temporary file directory, uses a simulated signed
 wallet, and restores any pre-existing generated deployment/ABI files afterward.
 Real MetaMask approval UX remains a manual check. Existing discovery is limited

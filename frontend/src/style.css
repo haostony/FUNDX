@@ -205,7 +205,7 @@ h2 { margin-bottom: 0; font: 500 26px/1.2 "Playfair Display", Georgia, serif; }
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
 
-/* Milestone 5 dashboards, notification inbox, and file integrity feedback */
+/* Milestone 6 dashboards, notification inbox, and file integrity feedback */
 .dashboard-summary { display: flex; flex-wrap: wrap; gap: 12px; padding: 20px; margin-bottom: 20px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
 .dashboard-summary[hidden] { display: none; }
 .notifications-panel { padding: 18px; margin: 20px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }

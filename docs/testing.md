@@ -65,10 +65,10 @@ The [PR #1 GitHub Actions run](https://github.com/haostony/FUNDX/actions/runs/41
 - [ ] Explain that local wallet balances change by transfer amounts plus gas.
 - [ ] Never use local Hardhat private keys on a public network.
 
-## Milestone 5 current results
+## Milestone 6 current results
 
 The November 18 feature-completion changes and current verification supersede
-historical test counts above: see [Milestone 5 verification](milestone-5.md#verification-recorded-november-18-2026).
+historical test counts above: see [Milestone 6 verification](milestone-6.md#verification-recorded-november-18-2026).
 New cases cover separate dashboards, participant notifications/read persistence,
 1–8 milestone plans, authenticated file uploads and SHA-256 content verification.
 The current backend suite includes the file-store HTTP test as well as existing

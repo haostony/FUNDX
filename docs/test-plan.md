@@ -48,7 +48,7 @@ For the PostgreSQL test, provision an isolated database and set `TEST_DATABASE_U
 - Compare all rows in [feature-status.md](feature-status.md) to the team's accepted Milestone 1 scope and fill all official team fields.
 
 
-## Milestone 5 additions
+## Milestone 6 additions
 
 | Case | Preconditions / action | Expected result | Coverage |
 | --- | --- | --- | --- |

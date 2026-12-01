@@ -12,16 +12,16 @@ evidence submission, voting, payout, and remaining-escrow refunds. Campaigns
 include a public on-chain description, status filters, and shareable detail
 links and PostgreSQL-backed discovery. Chain contracts remain authoritative.
 Search falls back to canonical chain-loaded results when its PostgreSQL cursor
-is behind the current chain snapshot. Evidence supports URL references and, with the updated Milestone 5 contracts,
+is behind the current chain snapshot. Evidence supports URL references and, with the updated Milestone 6 contracts,
 file uploads with on-chain SHA-256 integrity verification. Campaign metadata and terms cannot be edited
 after creation. The contracts are not audited; the Sepolia deployment is for
 testing only and is not production-ready.
 
-## Milestone 5 additions
+## Milestone 6 additions
 
 Creator and backer dashboards, wallet-scoped in-app notifications, evidence file
 uploads with on-chain SHA-256 content verification, and selectable 1–8 milestone
-plans are implemented. See [the Milestone 5 guide](docs/milestone-5.md) for scope,
+plans are implemented. See [the Milestone 6 guide](docs/milestone-6.md) for scope,
 setup, migration, and acceptance checks. File uploads require `npm run api` and
 persistent evidence storage. Redeploy the updated factory to use the new evidence
 contract methods.

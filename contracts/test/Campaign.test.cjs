@@ -374,7 +374,7 @@ describe("CampaignFactory and Campaign", function () {
   });
 });
 
-describe("Milestone 5 file evidence and milestone count", function () {
+describe("Milestone 6 file evidence and milestone count", function () {
   it("commits the SHA-256 file digest, validates the content address, and freezes the evidence", async function () {
     const { campaign, creator, backerA, backerB, outsider } = await deployCampaign(1000n, [10_000]);
     await fundToGoal(campaign, backerA, backerB);
